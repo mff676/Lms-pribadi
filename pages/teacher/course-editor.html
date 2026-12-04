@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor Course — GameMaker LMS</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../assets/css/tokens.css" />
+  <link rel="stylesheet" href="../../assets/css/base.css" />
+  <link rel="stylesheet" href="../../assets/css/layout.css" />
+  <link rel="stylesheet" href="../../assets/css/components.css" />
+  <link rel="stylesheet" href="../../assets/css/lesson-blocks.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar" id="app-topbar"></header>
+    <div class="app-body">
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+      <aside class="sidebar" id="app-sidebar"></aside>
+      <main class="main-content">
+        <div class="page-container">
+          <div class="page-header">
+            <div>
+              <a href="./courses.html" class="text-sm" style="display: inline-flex; align-items: center; gap: 0.35rem; margin-bottom: 0.35rem;">
+                ← Kembali ke Daftar Course
+              </a>
+              <h1 id="course-title">Memuat Course...</h1>
+              <p class="page-subtitle" id="course-subtitle"></p>
+            </div>
+            <div class="inline-actions" id="course-header-actions"></div>
+          </div>
+
+          <div id="page-alert" style="margin-bottom: 1rem;"></div>
+          <div id="editor-container"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="../../assets/js/teacher/course-editor.js"></script>
+</body>
+</html>

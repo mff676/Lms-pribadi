@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kelola Siswa — GameMaker LMS</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../assets/css/tokens.css" />
+  <link rel="stylesheet" href="../../assets/css/base.css" />
+  <link rel="stylesheet" href="../../assets/css/layout.css" />
+  <link rel="stylesheet" href="../../assets/css/components.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar" id="app-topbar"></header>
+    <div class="app-body">
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+      <aside class="sidebar" id="app-sidebar"></aside>
+      <main class="main-content">
+        <div class="page-container">
+          <div class="page-header">
+            <div>
+              <h1>Manajemen Siswa</h1>
+              <p class="page-subtitle">Buat akun siswa baru, atur course yang diikuti, atau reset password.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="add-student-btn">+ Tambah Siswa</button>
+          </div>
+
+          <div id="page-alert" style="margin-bottom: 1rem;"></div>
+
+          <div class="toolbar">
+            <div class="inline-actions" style="flex: 1; min-width: 240px;">
+              <input
+                type="search"
+                id="student-search"
+                class="input"
+                style="max-width: 320px;"
+                placeholder="Cari username atau nama siswa..."
+              />
+              <select id="student-status-filter" class="select" style="max-width: 170px;">
+                <option value="all">Semua Status</option>
+                <option value="active">Aktif</option>
+                <option value="inactive">Nonaktif</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="students-container"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="../../assets/js/teacher/students.js"></script>
+</body>
+</html>

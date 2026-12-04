@@ -1,0 +1,66 @@
+/* Design tokens: GameMaker LMS (soft GameMaker green + neutral palette) */
+:root {
+  /* Surface & Neutrals */
+  --bg-page: #f6f8f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eff3f0;
+  --bg-hover: #f2f5f3;
+
+  --border-subtle: #e2e8e4;
+  --border-default: #cfd9d3;
+  --border-strong: #aebdb4;
+
+  /* Typography colors */
+  --text-primary: #18221d;
+  --text-secondary: #4e5d55;
+  --text-muted: #708077;
+  --text-inverse: #ffffff;
+
+  /* Primary Accent: Soft GameMaker Green */
+  --color-primary: #1f8a5b;
+  --color-primary-hover: #18704a;
+  --color-primary-active: #145b3c;
+  --color-primary-soft: #e8f5ee;
+  --color-primary-border: #b5dec9;
+
+  /* Semantic Status */
+  --color-success: #15803d;
+  --color-success-bg: #ecf8f0;
+  --color-success-border: #b7e4c7;
+
+  --color-warning: #a16207;
+  --color-warning-bg: #fef9e7;
+  --color-warning-border: #f5df94;
+
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fef2f2;
+  --color-danger-border: #fecaca;
+
+  --color-info: #1d4ed8;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #bfdbfe;
+
+  /* Typography */
+  --font-sans: 'Nunito', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Fredoka', 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+
+  /* Spacing & Layout */
+  --sidebar-width: 248px;
+  --topbar-height: 60px;
+  --content-max-width: 1120px;
+  --reader-max-width: 780px;
+
+  /* Radius & Elevation (restrained) */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-xs: 0 1px 2px rgba(16, 24, 20, 0.04);
+  --shadow-sm: 0 3px 10px rgba(16, 24, 20, 0.06);
+  --shadow-modal: 0 14px 32px rgba(16, 24, 20, 0.14);
+
+  /* Transitions */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --transition-fast: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}

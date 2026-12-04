@@ -1,0 +1,11 @@
+# Supabase local temp & secrets
+.env
+.env.local
+supabase/.temp/
+supabase/.branches/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+node_modules/

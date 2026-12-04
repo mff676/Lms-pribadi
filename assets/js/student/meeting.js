@@ -1,0 +1,766 @@
+import { requireAuth } from '../auth.js';
+import { bindAntiCopyGuards, renderRichContent } from '../content-renderer.js';
+import { bindLightbox } from '../lightbox.js';
+import { createSignedMaterialUrl } from '../supabase-client.js';
+import {
+  ICONS,
+  renderAlert,
+  renderConfigWarningBanner,
+  renderEmptyState,
+  renderLoadingState,
+  renderShell,
+  showToast,
+} from '../ui.js';
+import {
+  buildCourseSequence,
+  computeLearningProgress,
+  escapeHtml,
+  parseVideoEmbed,
+} from '../utils.js';
+import { renderQuizRunner, renderReviewScreen } from './quiz-runner.js';
+
+const BASE_PATH = '../..';
+
+let ctx = null;
+let courseId = null;
+let meetingId = null;
+let state = {
+  course: null,
+  meeting: null,
+  topics: [],
+  blocks: [],
+  quizzes: [],
+  attempts: [],
+  completedTopicIds: new Set(),
+  selectedTopicId: null,
+  activeQuizId: null,
+};
+
+function isRenderableStudentBlock(block) {
+  if (block.block_type === 'text') return true;
+  if (block.block_type === 'image' || block.block_type === 'pdf') {
+    return Boolean(block.storage_path);
+  }
+  if (block.block_type === 'image_compare') {
+    return Boolean(block.storage_path) && Boolean(block.secondary_storage_path);
+  }
+  if (block.block_type === 'video') {
+    return Boolean(block.external_url) || Boolean(block.storage_path);
+  }
+  return false;
+}
+
+async function loadMeetingData(preserveSelection = false) {
+  const rootEl = document.getElementById('meeting-workspace-root');
+  const alertEl = document.getElementById('page-alert');
+  alertEl.innerHTML = '';
+
+  if (!preserveSelection) {
+    rootEl.innerHTML = renderLoadingState('Memuat materi pertemuan...');
+  }
+
+  try {
+    const { supabase, profile } = ctx;
+
+    const [{ data: course, error: cErr }, { data: meeting, error: mErr }] = await Promise.all([
+      supabase
+        .from('courses')
+        .select('id, title, description, level')
+        .eq('id', courseId)
+        .maybeSingle(),
+      supabase
+        .from('meetings')
+        .select('id, course_id, title, description, order_index, is_locked')
+        .eq('id', meetingId)
+        .eq('course_id', courseId)
+        .maybeSingle(),
+    ]);
+
+    if (cErr) throw cErr;
+    if (mErr) throw mErr;
+
+    if (!course || !meeting) {
+      rootEl.innerHTML = renderEmptyState(
+        'Pertemuan tidak ditemukan',
+        'Pertemuan ini belum tersedia atau Anda tidak memiliki akses ke course ini.',
+        `<a class="btn btn-primary" href="./dashboard.html">Kembali ke Course Saya</a>`
+      );
+      return;
+    }
+
+    state.course = course;
+    state.meeting = meeting;
+    renderBreadcrumb();
+
+    if (meeting.is_locked) {
+      rootEl.innerHTML = `
+        <div class="card animate-slide-up" style="max-width: 560px; margin: 2rem auto; text-align: center; padding: 2rem;">
+          <div style="width: 48px; height: 48px; margin: 0 auto 1rem; border-radius: 50%; background: var(--color-warning-bg); color: var(--color-warning); display: flex; align-items: center; justify-content: center;">
+            <span style="width: 24px; height: 24px; display: inline-flex;">${ICONS.lock}</span>
+          </div>
+          <h2 style="margin-bottom: 0.4rem;">Meeting Sedang Terkunci</h2>
+          <p class="text-secondary" style="margin-bottom: 1.25rem;">
+            Pertemuan <strong>${escapeHtml(meeting.title)}</strong> akan dibuka oleh guru saat sesi dimulai.
+          </p>
+          <a class="btn btn-primary" href="./course.html?courseId=${encodeURIComponent(course.id)}">
+            ← Kembali ke Daftar Meeting
+          </a>
+        </div>
+      `;
+      return;
+    }
+
+    const { data: topics, error: tErr } = await supabase
+      .from('topics')
+      .select('*')
+      .eq('meeting_id', meetingId)
+      .order('order_index', { ascending: true });
+    if (tErr) throw tErr;
+    state.topics = topics ?? [];
+
+    const topicIds = state.topics.map((t) => t.id);
+    if (topicIds.length > 0) {
+      const [blocksRes, quizzesRes, completionsRes] = await Promise.all([
+        supabase
+          .from('content_blocks')
+          .select('*')
+          .in('topic_id', topicIds)
+          .order('order_index', { ascending: true }),
+        supabase
+          .from('quizzes')
+          .select('*')
+          .in('topic_id', topicIds)
+          .order('order_index', { ascending: true }),
+        supabase
+          .from('topic_completions')
+          .select('topic_id')
+          .eq('student_id', profile.id)
+          .in('topic_id', topicIds),
+      ]);
+      if (blocksRes.error) throw blocksRes.error;
+      if (quizzesRes.error) throw quizzesRes.error;
+      if (completionsRes.error) throw completionsRes.error;
+
+      state.blocks = blocksRes.data ?? [];
+      state.quizzes = quizzesRes.data ?? [];
+      state.completedTopicIds = new Set((completionsRes.data ?? []).map((c) => c.topic_id));
+    } else {
+      state.blocks = [];
+      state.quizzes = [];
+      state.completedTopicIds = new Set();
+    }
+
+    const quizIds = state.quizzes.map((q) => q.id);
+    if (quizIds.length > 0) {
+      const { data: attempts, error: aErr } = await supabase
+        .from('quiz_attempts')
+        .select('id, quiz_id, score, correct_count, total_questions, passed, submitted_at')
+        .eq('student_id', profile.id)
+        .in('quiz_id', quizIds)
+        .order('submitted_at', { ascending: false });
+      if (aErr) throw aErr;
+      state.attempts = attempts ?? [];
+    } else {
+      state.attempts = [];
+    }
+
+    if (!state.selectedTopicId || !state.topics.some((t) => t.id === state.selectedTopicId)) {
+      state.selectedTopicId = state.topics[0]?.id ?? null;
+    }
+
+    if (!preserveSelection) {
+      renderWorkspace();
+    } else {
+      renderLeftStepper();
+    }
+  } catch (err) {
+    alertEl.innerHTML = renderAlert(err?.message || 'Gagal memuat materi pertemuan.', 'error');
+    if (!preserveSelection) rootEl.innerHTML = '';
+  }
+}
+
+function renderBreadcrumb() {
+  const bcEl = document.getElementById('meeting-breadcrumb');
+  if (!bcEl || !state.course || !state.meeting) return;
+
+  bcEl.innerHTML = `
+    <nav class="breadcrumb-bar" aria-label="Breadcrumb">
+      <a href="./dashboard.html">Course Saya</a>
+      <span>»</span>
+      <a href="./course.html?courseId=${encodeURIComponent(state.course.id)}">${escapeHtml(state.course.title)}</a>
+      <span>»</span>
+      <span class="breadcrumb-current">${escapeHtml(state.meeting.title)}</span>
+    </nav>
+  `;
+}
+
+function renderWorkspace() {
+  const rootEl = document.getElementById('meeting-workspace-root');
+
+  if (state.topics.length === 0) {
+    rootEl.innerHTML = renderEmptyState(
+      'Materi pertemuan sedang disiapkan',
+      'Pengajar belum menambahkan topik pada pertemuan ini.',
+      `<a class="btn btn-primary" href="./course.html?courseId=${encodeURIComponent(state.course.id)}">Kembali ke Daftar Meeting</a>`
+    );
+    return;
+  }
+
+  rootEl.innerHTML = `
+    <div class="course-workspace">
+      <aside class="course-sidebar-col" id="meeting-stepper-col"></aside>
+      <section class="reader-panel-framed" id="meeting-reader-framed"></section>
+    </div>
+  `;
+
+  renderLeftStepper();
+  renderReader();
+}
+
+function renderLeftStepper() {
+  const col = document.getElementById('meeting-stepper-col');
+  if (!col) return;
+
+  const progress = computeLearningProgress({
+    topics: state.topics,
+    quizzes: state.quizzes,
+    attempts: state.attempts,
+    completedTopicIds: state.completedTopicIds,
+  });
+
+  col.innerHTML = `
+    <div class="lesson-info-card">
+      <div class="lesson-info-icon">${ICONS.book}</div>
+      <div style="min-width: 0; flex: 1;">
+        <div style="font-weight: 700; font-size: 0.95rem; line-height: 1.3;">
+          ${escapeHtml(state.meeting.title)}
+        </div>
+        <div class="text-xs text-muted" style="margin-top: 0.2rem;">
+          ${escapeHtml(state.course.title)} • ${progress.completedItems}/${progress.totalItems} selesai
+        </div>
+        <div class="progress-track" style="margin-top: 0.45rem; height: 7px;">
+          <div class="progress-fill" style="width: ${progress.percentage}%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="curriculum-panel">
+      <div class="curriculum-header">
+        <strong class="text-sm">Topic Content</strong>
+      </div>
+      <div class="stepper-list">
+        ${state.topics
+          .map((topic) => {
+            const tQuizzes = state.quizzes.filter((q) => q.topic_id === topic.id);
+            const isTopicDone = state.completedTopicIds.has(topic.id);
+            const isTopicSelected = topic.id === state.selectedTopicId && !state.activeQuizId;
+
+            return `
+              <button
+                type="button"
+                class="stepper-item ${isTopicSelected ? 'active' : ''}"
+                data-open-topic="${topic.id}"
+              >
+                <span class="stepper-node ${isTopicDone ? 'done' : isTopicSelected ? 'current' : ''}">
+                  ${isTopicDone ? ICONS.check : ''}
+                </span>
+                <span class="stepper-label">${escapeHtml(topic.title)}</span>
+              </button>
+              ${tQuizzes
+                .map((qz) => {
+                  const qDetail = progress.detailsByQuizId[qz.id];
+                  const isQDone = Boolean(qDetail?.passed);
+                  const isQActive = state.activeQuizId === qz.id;
+                  return `
+                    <button
+                      type="button"
+                      class="stepper-item stepper-subitem ${isQActive ? 'active' : ''}"
+                      data-open-quiz="${qz.id}"
+                      data-topic-id="${topic.id}"
+                    >
+                      <span class="stepper-node ${isQDone ? 'done' : isQActive ? 'current' : ''}">
+                        ${isQDone ? ICONS.check : ''}
+                      </span>
+                      <span class="stepper-label">Kuis: ${escapeHtml(qz.title)}</span>
+                    </button>
+                  `;
+                })
+                .join('')}
+            `;
+          })
+          .join('')}
+      </div>
+    </div>
+  `;
+
+  col.querySelectorAll('[data-open-topic]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.selectedTopicId = btn.dataset.openTopic;
+      state.activeQuizId = null;
+      renderLeftStepper();
+      renderReader();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  col.querySelectorAll('[data-open-quiz]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.selectedTopicId = btn.dataset.topicId;
+      state.activeQuizId = btn.dataset.openQuiz;
+      renderLeftStepper();
+      renderReader();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+}
+
+async function renderReader() {
+  const framedEl = document.getElementById('meeting-reader-framed');
+  if (!framedEl) return;
+
+  const sequence = buildCourseSequence([state.meeting], state.topics, state.quizzes);
+  const currentStepIdx = sequence.findIndex((item) =>
+    state.activeQuizId
+      ? item.kind === 'quiz' && item.quizId === state.activeQuizId
+      : item.kind === 'topic' && item.topicId === state.selectedTopicId
+  );
+  const prevStep = currentStepIdx > 0 ? sequence[currentStepIdx - 1] : null;
+  const nextStep =
+    currentStepIdx >= 0 && currentStepIdx < sequence.length - 1 ? sequence[currentStepIdx + 1] : null;
+
+  const navigateToStep = (step) => {
+    if (!step) return;
+    state.selectedTopicId = step.topicId;
+    state.activeQuizId = step.kind === 'quiz' ? step.quizId : null;
+    renderLeftStepper();
+    renderReader();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (state.activeQuizId) {
+    const quiz = state.quizzes.find((q) => q.id === state.activeQuizId);
+    if (quiz) {
+      framedEl.innerHTML = `
+        <div class="reader-card-header">
+          <h2>Kuis: ${escapeHtml(quiz.title)}</h2>
+        </div>
+        <div class="reader-panel-body" id="meeting-reader-body"></div>
+      `;
+      const bodyEl = document.getElementById('meeting-reader-body');
+      await renderQuizRunner({
+        container: bodyEl,
+        supabase: ctx.supabase,
+        quiz,
+        attempts: state.attempts,
+        prevStep,
+        nextStep: nextStep
+          ? { label: nextStep.label, onNext: () => navigateToStep(nextStep) }
+          : null,
+        onNavigateStep: navigateToStep,
+        onBackToTopic: () => {
+          state.activeQuizId = null;
+          renderLeftStepper();
+          renderReader();
+        },
+        onAttemptSaved: async () => {
+          await loadMeetingData(true);
+        },
+      });
+      return;
+    }
+  }
+
+  const topic = state.topics.find((t) => t.id === state.selectedTopicId);
+  if (!topic) {
+    framedEl.innerHTML = `
+      <div class="reader-panel-body">
+        ${renderEmptyState('Pilih Topic', 'Pilih salah satu materi di sebelah kiri untuk mulai belajar.')}
+      </div>
+    `;
+    return;
+  }
+
+  const visibleBlocks = state.blocks
+    .filter((b) => b.topic_id === topic.id)
+    .filter(isRenderableStudentBlock);
+  const tQuizzes = state.quizzes.filter((q) => q.topic_id === topic.id);
+  const progress = computeLearningProgress({
+    topics: [topic],
+    quizzes: tQuizzes,
+    attempts: state.attempts,
+    completedTopicIds: state.completedTopicIds,
+  });
+  const isTopicCompleted = state.completedTopicIds.has(topic.id);
+
+  framedEl.innerHTML = `
+    <div class="reader-card-header">
+      <h2>${escapeHtml(topic.title)}</h2>
+    </div>
+    <div class="reader-panel-body">
+      <div class="reader-inner animate-slide-up" id="topic-reader-inner">
+        ${
+          topic.description
+            ? `<p class="text-secondary" style="margin-bottom: 1.25rem; font-size: 1rem;">${escapeHtml(topic.description)}</p>`
+            : ''
+        }
+
+        <div id="topic-materials-body">
+          ${
+            visibleBlocks.length === 0
+              ? renderEmptyState('Belum ada materi pada topic ini', 'Pengajar belum menambahkan konten pada topic ini.')
+              : visibleBlocks
+                  .map(
+                    (block) => `
+                    <section class="content-block-card" data-block-id="${block.id}">
+                      ${block.title ? `<h3 class="content-block-title">${escapeHtml(block.title)}</h3>` : ''}
+                      <div id="block-media-${block.id}">
+                        ${
+                          block.block_type === 'text'
+                            ? renderRichContent(block.text_content, {
+                                allowCopy: false,
+                                basePath: BASE_PATH,
+                              })
+                            : renderLoadingState('Menyiapkan materi...')
+                        }
+                      </div>
+                    </section>
+                  `
+                  )
+                  .join('')
+          }
+        </div>
+
+        <div class="topic-completion-bar">
+          <div class="text-sm text-secondary">
+            ${
+              isTopicCompleted
+                ? 'Kamu sudah menandai materi ini selesai dibaca.'
+                : 'Sudah selesai membaca materi di atas?'
+            }
+          </div>
+          <button
+            type="button"
+            class="btn ${isTopicCompleted ? 'btn-secondary' : 'btn-primary'}"
+            id="toggle-topic-complete-btn"
+          >
+            ${
+              isTopicCompleted
+                ? `${ICONS.check} <span>Selesai Dibaca</span>`
+                : `${ICONS.check} <span>Tandai Selesai Dibaca</span>`
+            }
+          </button>
+        </div>
+
+        ${
+          tQuizzes.length > 0
+            ? `
+          <div style="margin-top: 1.25rem;">
+            ${tQuizzes
+              .map((qz) => {
+                const detail = progress.detailsByQuizId[qz.id];
+                const latestAttempt = state.attempts.find((a) => a.quiz_id === qz.id);
+                return `
+                  <div class="quiz-intro-banner" style="margin-bottom: 1rem; padding: 1.25rem 1.5rem;">
+                    <div style="flex: 1;">
+                      <div class="inline-actions" style="margin-bottom: 0.35rem;">
+                        <strong style="font-size: 1.05rem;">Kuis: ${escapeHtml(qz.title)}</strong>
+                        ${
+                          detail.passed
+                            ? '<span class="badge badge-success">Lulus</span>'
+                            : detail.attemptsCount > 0
+                              ? '<span class="badge badge-warning">Belum Lulus</span>'
+                              : '<span class="badge badge-primary">Siap Dikerjakan</span>'
+                        }
+                      </div>
+                      <div class="text-sm text-secondary" style="margin-bottom: 0.875rem;">
+                        KKM: ${detail.passingScore}
+                        ${detail.bestScore !== null ? ` • Nilai terbaik: ${detail.bestScore}` : ''}
+                      </div>
+                      <div class="inline-actions">
+                        <button type="button" class="btn btn-primary btn-sm" data-start-quiz="${qz.id}">
+                          ${detail.attemptsCount > 0 ? 'Ulangi Kuis' : 'Mulai Kuis'}
+                        </button>
+                        ${
+                          latestAttempt
+                            ? `<button type="button" class="btn btn-secondary btn-sm" data-review-attempt="${latestAttempt.id}" data-quiz-id="${qz.id}">Lihat Pembahasan</button>`
+                            : ''
+                        }
+                      </div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        `
+            : ''
+        }
+
+        <div class="quiz-bottom-bar" style="margin-top: 1.5rem; border-top: 0; padding-top: 0;">
+          <div>
+            ${
+              prevStep
+                ? `<button type="button" class="btn btn-secondary" id="step-prev-btn">← ${escapeHtml(prevStep.label)}</button>`
+                : ''
+            }
+          </div>
+          <div>
+            ${
+              nextStep
+                ? `<button type="button" class="btn btn-primary" id="step-next-btn">${escapeHtml(nextStep.label)} →</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const readerInner = document.getElementById('topic-reader-inner');
+  bindAntiCopyGuards(readerInner);
+
+  document.getElementById('toggle-topic-complete-btn')?.addEventListener('click', async () => {
+    await toggleTopicCompletion(topic.id);
+  });
+
+  document.getElementById('step-prev-btn')?.addEventListener('click', () => navigateToStep(prevStep));
+  document.getElementById('step-next-btn')?.addEventListener('click', () => navigateToStep(nextStep));
+
+  framedEl.querySelectorAll('[data-start-quiz]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeQuizId = btn.dataset.startQuiz;
+      renderLeftStepper();
+      renderReader();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  framedEl.querySelectorAll('[data-review-attempt]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const quiz = state.quizzes.find((q) => q.id === btn.dataset.quizId);
+      if (!quiz) return;
+      const bodyEl = framedEl.querySelector('.reader-panel-body');
+      bodyEl.innerHTML = renderLoadingState('Memuat pembahasan kuis...');
+      const { data, error } = await ctx.supabase.rpc('get_attempt_review', {
+        p_attempt_id: btn.dataset.reviewAttempt,
+      });
+      if (error) {
+        bodyEl.innerHTML = renderAlert(error.message || 'Gagal memuat pembahasan.', 'error');
+        return;
+      }
+      renderReviewScreen({
+        container: bodyEl,
+        quiz,
+        attempt: data.attempt,
+        items: data.items,
+        nextStep: nextStep
+          ? { label: nextStep.label, onNext: () => navigateToStep(nextStep) }
+          : null,
+        onNavigateStep: navigateToStep,
+        onRetry: () => {
+          state.activeQuizId = quiz.id;
+          renderLeftStepper();
+          renderReader();
+        },
+        onBackToOverview: () => {
+          state.activeQuizId = null;
+          renderLeftStepper();
+          renderReader();
+        },
+      });
+    });
+  });
+
+  for (const block of visibleBlocks) {
+    if (block.block_type === 'text') continue;
+    hydrateMediaBlock(block);
+  }
+}
+
+async function toggleTopicCompletion(topicId) {
+  const btn = document.getElementById('toggle-topic-complete-btn');
+  if (!btn) return;
+
+  const currentlyDone = state.completedTopicIds.has(topicId);
+  btn.disabled = true;
+
+  try {
+    const { supabase, profile } = ctx;
+    if (currentlyDone) {
+      const { error } = await supabase
+        .from('topic_completions')
+        .delete()
+        .eq('student_id', profile.id)
+        .eq('topic_id', topicId);
+      if (error) throw error;
+      state.completedTopicIds.delete(topicId);
+      showToast('Status selesai dibaca dibatalkan.', 'default');
+    } else {
+      const { error } = await supabase
+        .from('topic_completions')
+        .upsert(
+          { student_id: profile.id, topic_id: topicId },
+          { onConflict: 'student_id,topic_id' }
+        );
+      if (error) throw error;
+      state.completedTopicIds.add(topicId);
+      showToast('Topic selesai dibaca!', 'success');
+    }
+
+    renderLeftStepper();
+    await renderReader();
+  } catch (err) {
+    showToast(err?.message || 'Gagal memperbarui status bacaan.', 'error');
+    btn.disabled = false;
+  }
+}
+
+async function hydrateMediaBlock(block) {
+  const target = document.getElementById(`block-media-${block.id}`);
+  if (!target) return;
+
+  try {
+    if (block.block_type === 'video' && block.external_url) {
+      const parsed = parseVideoEmbed(block.external_url);
+      if (parsed?.mode === 'embed') {
+        target.innerHTML = `
+          <div class="video-frame-wrap">
+            <iframe
+              src="${escapeHtml(parsed.embedUrl)}"
+              title="${escapeHtml(block.title || 'Video Pembelajaran')}"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+            ></iframe>
+          </div>
+        `;
+        return;
+      }
+      if (parsed?.originalUrl) {
+        target.innerHTML = `
+          <a class="btn btn-secondary" href="${escapeHtml(parsed.originalUrl)}" target="_blank" rel="noopener noreferrer">
+            Buka Video di Tab Baru
+          </a>
+        `;
+        return;
+      }
+    }
+
+    if (block.block_type === 'image_compare') {
+      const [beforeUrl, afterUrl] = await Promise.all([
+        createSignedMaterialUrl(block.storage_path, 3600),
+        createSignedMaterialUrl(block.secondary_storage_path, 3600),
+      ]);
+
+      if (!beforeUrl || !afterUrl) {
+        target.closest('.content-block-card')?.classList.add('hidden');
+        return;
+      }
+
+      const beforeLabel = block.meta?.before_label || 'Sebelum';
+      const afterLabel = block.meta?.after_label || 'Sesudah';
+
+      target.innerHTML = `
+        <div class="image-compare-grid">
+          <div class="image-compare-item">
+            <img src="${escapeHtml(beforeUrl)}" alt="${escapeHtml(beforeLabel)}" data-lightbox data-caption="${escapeHtml(beforeLabel)}" loading="lazy" />
+            <div class="image-compare-label">${escapeHtml(beforeLabel)}</div>
+          </div>
+          <div class="image-compare-arrow" aria-hidden="true">→</div>
+          <div class="image-compare-item">
+            <img src="${escapeHtml(afterUrl)}" alt="${escapeHtml(afterLabel)}" data-lightbox data-caption="${escapeHtml(afterLabel)}" loading="lazy" />
+            <div class="image-compare-label">${escapeHtml(afterLabel)}</div>
+          </div>
+        </div>
+      `;
+      bindLightbox(target);
+      return;
+    }
+
+    if (!block.storage_path) {
+      target.closest('.content-block-card')?.classList.add('hidden');
+      return;
+    }
+
+    const signedUrl = await createSignedMaterialUrl(block.storage_path, 3600);
+    if (!signedUrl) {
+      target.closest('.content-block-card')?.classList.add('hidden');
+      return;
+    }
+
+    if (block.block_type === 'image') {
+      const caption = block.meta?.caption || block.title || '';
+      target.innerHTML = `
+        <figure class="image-figure">
+          <img
+            src="${escapeHtml(signedUrl)}"
+            alt="${escapeHtml(block.title || 'Gambar Materi')}"
+            data-lightbox
+            data-caption="${escapeHtml(caption)}"
+            loading="lazy"
+          />
+          ${caption && caption !== block.title ? `<figcaption class="text-xs text-muted" style="margin-top: 0.45rem;">${escapeHtml(caption)}</figcaption>` : ''}
+        </figure>
+      `;
+      bindLightbox(target);
+    } else if (block.block_type === 'pdf') {
+      target.innerHTML = `
+        <div style="margin-bottom: 0.625rem;">
+          <a class="btn btn-secondary btn-sm" href="${escapeHtml(signedUrl)}" target="_blank" rel="noopener noreferrer">
+            Buka PDF di Tab Baru
+          </a>
+        </div>
+        <iframe class="pdf-frame" src="${escapeHtml(signedUrl)}" title="${escapeHtml(block.title || 'Dokumen PDF')}"></iframe>
+      `;
+    } else if (block.block_type === 'video') {
+      target.innerHTML = `
+        <div class="video-frame-wrap">
+          <video controls preload="metadata" src="${escapeHtml(signedUrl)}"></video>
+        </div>
+      `;
+    }
+  } catch (err) {
+    target.innerHTML = renderAlert(err?.message || 'Gagal memuat file materi.', 'error');
+  }
+}
+
+async function init() {
+  ctx = await requireAuth({ role: 'student', basePath: BASE_PATH });
+  if (!ctx) return;
+
+  renderShell({
+    basePath: BASE_PATH,
+    role: 'student',
+    activeNav: 'dashboard',
+    profile: ctx.profile,
+    hideSidebar: true,
+  });
+
+  const alertEl = document.getElementById('page-alert');
+  const rootEl = document.getElementById('meeting-workspace-root');
+
+  if (ctx.notConfigured) {
+    renderConfigWarningBanner(alertEl);
+    rootEl.innerHTML = renderEmptyState(
+      'Menunggu Konfigurasi Supabase',
+      'Isi assets/js/config.js terlebih dahulu untuk membuka materi meeting.'
+    );
+    return;
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  courseId = params.get('courseId');
+  meetingId = params.get('meetingId');
+
+  if (!courseId || !meetingId) {
+    rootEl.innerHTML = renderEmptyState(
+      'Pertemuan belum dipilih',
+      'Pilih course dan meeting dari halaman Course Saya.',
+      `<a class="btn btn-primary" href="./dashboard.html">Ke Course Saya</a>`
+    );
+    return;
+  }
+
+  await loadMeetingData();
+}
+
+init();

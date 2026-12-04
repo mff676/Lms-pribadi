@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ganti Password — GameMaker LMS</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../assets/css/tokens.css" />
+  <link rel="stylesheet" href="../../assets/css/base.css" />
+  <link rel="stylesheet" href="../../assets/css/layout.css" />
+  <link rel="stylesheet" href="../../assets/css/components.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar" id="app-topbar"></header>
+    <div class="app-body">
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+      <aside class="sidebar" id="app-sidebar"></aside>
+      <main class="main-content">
+        <div class="page-container" style="max-width: 640px;">
+          <div class="page-header">
+            <div>
+              <h1>Pengaturan Akun</h1>
+              <p class="page-subtitle">Perbarui password akun Anda secara berkala agar tetap aman.</p>
+            </div>
+          </div>
+
+          <div id="page-alert" style="margin-bottom: 1rem;"></div>
+
+          <div class="card" style="margin-bottom: 1.25rem;" id="account-info-card"></div>
+
+          <div class="card">
+            <h2 style="margin-bottom: 1rem;">Ganti Password</h2>
+            <div id="password-alert" style="margin-bottom: 1rem;"></div>
+            <form id="change-password-form" class="form-stack">
+              <div class="form-group">
+                <label class="form-label" for="current-password">Password Saat Ini</label>
+                <div class="password-field">
+                  <input class="input" type="password" id="current-password" required />
+                  <button type="button" class="password-toggle-btn" data-toggle-password="current-password" aria-label="Tampilkan password"></button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="new-password">Password Baru</label>
+                <div class="password-field">
+                  <input class="input" type="password" id="new-password" placeholder="Minimal 6 karakter" required />
+                  <button type="button" class="password-toggle-btn" data-toggle-password="new-password" aria-label="Tampilkan password"></button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="confirm-password">Konfirmasi Password Baru</label>
+                <div class="password-field">
+                  <input class="input" type="password" id="confirm-password" placeholder="Ulangi password baru" required />
+                  <button type="button" class="password-toggle-btn" data-toggle-password="confirm-password" aria-label="Tampilkan password"></button>
+                </div>
+              </div>
+
+              <div>
+                <button type="submit" class="btn btn-primary" id="save-password-btn">Simpan Password Baru</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="../../assets/js/student/account.js"></script>
+</body>
+</html>

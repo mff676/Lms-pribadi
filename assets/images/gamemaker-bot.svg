@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140" fill="none">
+  <circle cx="90" cy="72" r="56" fill="#E8F5EE"/>
+  <path d="M40 34L44 26L48 34L56 38L48 42L44 50L40 42L32 38L40 34Z" fill="#34D399"/>
+  <path d="M142 28L145 22L148 28L154 31L148 34L145 40L142 34L136 31L142 28Z" fill="#60A5FA"/>
+  <!-- Robot / Gamepad Buddy -->
+  <rect x="52" y="42" width="76" height="58" rx="16" fill="#1F8A5B"/>
+  <rect x="60" y="50" width="60" height="32" rx="10" fill="#134E34"/>
+  <!-- Visor Eyes -->
+  <circle cx="77" cy="66" r="5.5" fill="#6EE7B7"/>
+  <circle cx="103" cy="66" r="5.5" fill="#6EE7B7"/>
+  <!-- Smile -->
+  <path d="M82 74C85 77 95 77 98 74" stroke="#A7F3D0" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Antenna -->
+  <line x1="90" y1="42" x2="90" y2="28" stroke="#18704A" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="90" cy="24" r="5" fill="#FBBF24"/>
+  <!-- Hands / Gamepad Grips -->
+  <rect x="40" y="64" width="12" height="22" rx="6" fill="#18704A"/>
+  <rect x="128" y="64" width="12" height="22" rx="6" fill="#18704A"/>
+  <!-- Bottom Base -->
+  <rect x="68" y="100" width="44" height="10" rx="5" fill="#145B3C"/>
+  <!-- D-pad accent -->
+  <path d="M68 90H76M72 86V94" stroke="#A7F3D0" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="106" cy="90" r="2.5" fill="#FBBF24"/>
+  <circle cx="113" cy="90" r="2.5" fill="#6EE7B7"/>
+</svg>

@@ -1,4 +1,5 @@
 import { requireAuth } from '../auth.js';
+import { onLanguageChange, t } from '../i18n.js';
 import {
   renderAlert,
   renderConfigWarningBanner,
@@ -9,6 +10,87 @@ import {
 import { computeLearningProgress, escapeHtml } from '../utils.js';
 
 const BASE_PATH = '../..';
+
+let viewState = null;
+
+function renderDashboardView() {
+  const alertEl = document.getElementById('page-alert');
+  const container = document.getElementById('student-courses-container');
+  if (!viewState) return;
+
+  if (viewState.notConfigured) {
+    renderConfigWarningBanner(alertEl);
+    container.innerHTML = renderEmptyState(
+      t('common.configRequiredTitle'),
+      t('student.dashboard.configDesc')
+    );
+    return;
+  }
+
+  const { courses, meetings, topics, quizzes, attempts, completedTopicIds } = viewState;
+
+  if (!courses || courses.length === 0) {
+    container.innerHTML = renderEmptyState(
+      t('student.dashboard.emptyTitle'),
+      t('student.dashboard.emptyDesc')
+    );
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="grid-2">
+      ${courses
+        .map((course) => {
+          const cMeetings = meetings.filter((m) => m.course_id === course.id);
+          const cMeetingIds = new Set(cMeetings.map((m) => m.id));
+          const cTopics = topics.filter((tItem) => cMeetingIds.has(tItem.meeting_id));
+          const cTopicIds = new Set(cTopics.map((tItem) => tItem.id));
+          const cQuizzes = quizzes.filter((q) => cTopicIds.has(q.topic_id));
+          const progress = computeLearningProgress({
+            topics: cTopics,
+            quizzes: cQuizzes,
+            attempts,
+            completedTopicIds,
+          });
+
+          return `
+            <article class="card" style="display: flex; flex-direction: column; gap: 0.75rem;">
+              <div>
+                <span class="badge badge-primary" style="margin-bottom: 0.45rem;">${escapeHtml(course.level || 'Beginner')}</span>
+                <h2>${escapeHtml(course.title)}</h2>
+              </div>
+              <p class="text-sm text-secondary" style="flex: 1;">
+                ${escapeHtml(course.description || t('student.dashboard.defaultDesc'))}
+              </p>
+              <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.8125rem; margin-bottom: 0.35rem;">
+                  <span class="text-secondary">
+                    ${escapeHtml(
+                      t('student.dashboard.progressMeta', {
+                        meetings: cMeetings.length,
+                        completed: progress.completedItems,
+                        total: progress.totalItems,
+                      })
+                    )}
+                  </span>
+                  <strong>${progress.percentage}%</strong>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style="width: ${progress.percentage}%;"></div>
+                </div>
+              </div>
+              <div style="margin-top: 0.25rem;">
+                <a class="btn btn-primary btn-block" href="./course.html?courseId=${encodeURIComponent(course.id)}">
+                  ${escapeHtml(progress.percentage > 0 ? t('student.dashboard.continueBtn') : t('student.dashboard.startBtn'))}
+                </a>
+              </div>
+            </article>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+}
 
 async function init() {
   const auth = await requireAuth({ role: 'student', basePath: BASE_PATH });
@@ -21,19 +103,20 @@ async function init() {
     profile: auth.profile,
   });
 
+  onLanguageChange(() => {
+    renderDashboardView();
+  });
+
   const alertEl = document.getElementById('page-alert');
   const container = document.getElementById('student-courses-container');
 
   if (auth.notConfigured) {
-    renderConfigWarningBanner(alertEl);
-    container.innerHTML = renderEmptyState(
-      'Menunggu Konfigurasi Supabase',
-      'Lengkapi assets/js/config.js untuk mengakses daftar course Anda.'
-    );
+    viewState = { notConfigured: true };
+    renderDashboardView();
     return;
   }
 
-  container.innerHTML = renderLoadingState('Memuat daftar course Anda...');
+  container.innerHTML = renderLoadingState(t('student.dashboard.loading'));
 
   try {
     const { supabase, profile } = auth;
@@ -46,10 +129,15 @@ async function init() {
     if (cErr) throw cErr;
 
     if (!courses || courses.length === 0) {
-      container.innerHTML = renderEmptyState(
-        'Belum ada course yang diberikan',
-        'Course akan muncul di sini setelah teacher mendaftarkan akun Anda ke sebuah course.'
-      );
+      viewState = {
+        courses: [],
+        meetings: [],
+        topics: [],
+        quizzes: [],
+        attempts: [],
+        completedTopicIds: new Set(),
+      };
+      renderDashboardView();
       return;
     }
 
@@ -71,7 +159,7 @@ async function init() {
       topics = tData ?? [];
     }
 
-    const topicIds = topics.map((t) => t.id);
+    const topicIds = topics.map((tItem) => tItem.id);
     let quizzes = [];
     if (topicIds.length > 0) {
       const { data: qData, error: qErr } = await supabase
@@ -95,57 +183,17 @@ async function init() {
     if (aErr) throw aErr;
     if (compErr) throw compErr;
 
-    const completedTopicIds = new Set((completions ?? []).map((c) => c.topic_id));
-
-    container.innerHTML = `
-      <div class="grid-2">
-        ${courses
-          .map((course) => {
-            const cMeetings = (meetings ?? []).filter((m) => m.course_id === course.id);
-            const cMeetingIds = new Set(cMeetings.map((m) => m.id));
-            const cTopics = topics.filter((t) => cMeetingIds.has(t.meeting_id));
-            const cTopicIds = new Set(cTopics.map((t) => t.id));
-            const cQuizzes = quizzes.filter((q) => cTopicIds.has(q.topic_id));
-            const progress = computeLearningProgress({
-              topics: cTopics,
-              quizzes: cQuizzes,
-              attempts: attempts ?? [],
-              completedTopicIds,
-            });
-
-            return `
-              <article class="card" style="display: flex; flex-direction: column; gap: 0.75rem;">
-                <div>
-                  <span class="badge badge-primary" style="margin-bottom: 0.45rem;">${escapeHtml(course.level || 'Beginner')}</span>
-                  <h2>${escapeHtml(course.title)}</h2>
-                </div>
-                <p class="text-sm text-secondary" style="flex: 1;">
-                  ${escapeHtml(course.description || 'Pelajari materi dan selesaikan kuis pada course ini.')}
-                </p>
-                <div>
-                  <div style="display: flex; justify-content: space-between; font-size: 0.8125rem; margin-bottom: 0.35rem;">
-                    <span class="text-secondary">
-                      ${cMeetings.length} Meeting • ${progress.completedItems}/${progress.totalItems} Target Selesai
-                    </span>
-                    <strong>${progress.percentage}%</strong>
-                  </div>
-                  <div class="progress-track">
-                    <div class="progress-fill" style="width: ${progress.percentage}%;"></div>
-                  </div>
-                </div>
-                <div style="margin-top: 0.25rem;">
-                  <a class="btn btn-primary btn-block" href="./course.html?courseId=${encodeURIComponent(course.id)}">
-                    ${progress.percentage > 0 ? 'Lanjutkan Belajar' : 'Mulai Belajar'}
-                  </a>
-                </div>
-              </article>
-            `;
-          })
-          .join('')}
-      </div>
-    `;
+    viewState = {
+      courses,
+      meetings: meetings ?? [],
+      topics,
+      quizzes,
+      attempts: attempts ?? [],
+      completedTopicIds: new Set((completions ?? []).map((c) => c.topic_id)),
+    };
+    renderDashboardView();
   } catch (err) {
-    alertEl.innerHTML = renderAlert(err?.message || 'Gagal memuat daftar course.', 'error');
+    alertEl.innerHTML = renderAlert(err?.message || t('student.dashboard.loadError'), 'error');
     container.innerHTML = '';
   }
 }

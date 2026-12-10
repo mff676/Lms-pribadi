@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { escapeHtml } from './utils.js';
 
 const GML_KEYWORDS = new Set([
@@ -210,10 +211,10 @@ function renderVocabBlock(innerLines, basePath) {
 
   return `
     <div class="vocab-card">
-      <img class="vocab-mascot" src="${escapeHtml(cleanBase)}/assets/images/gamemaker-bot.svg" alt="Maskot GameMaker" />
+      <img class="vocab-mascot" src="${escapeHtml(cleanBase)}/assets/images/gamemaker-bot.svg" alt="GameMaker Bot" />
       <div class="vocab-body">
-        <span class="vocab-badge">Vocabulary</span>
-        <div class="vocab-term">${escapeHtml((term || 'ISTILAH').toUpperCase())}</div>
+        <span class="vocab-badge">${escapeHtml(t('renderer.vocabBadge'))}</span>
+        <div class="vocab-term">${escapeHtml((term || t('renderer.vocabDefaultTerm')).toUpperCase())}</div>
         <p class="vocab-desc">${formatInlineRichText(descText)}</p>
       </div>
     </div>
@@ -263,25 +264,25 @@ function renderGmlBlock(innerLines, allowCopy) {
 function renderGmlCardHtml(code, explainLines, allowCopy) {
   const antiCopyAttrs = allowCopy ? '' : 'data-anti-copy="true"';
   const badgeHtml = allowCopy
-    ? '<span class="gml-badge-copy">Mode Pratinjau Pengajar</span>'
+    ? `<span class="gml-badge-copy">${escapeHtml(t('renderer.teacherPreviewBadge'))}</span>`
     : '';
 
   const explainHtml =
     explainLines && explainLines.some((l) => l.trim().length > 0)
       ? renderBasicLines(explainLines)
-      : '<p class="text-muted text-sm">Belum ada penjelasan fungsi kode.</p>';
+      : `<p class="text-muted text-sm">${escapeHtml(t('renderer.gmlExplainEmpty'))}</p>`;
 
   return `
     <div class="gml-card ${allowCopy ? '' : 'gml-anti-copy'}" ${antiCopyAttrs}>
       <div class="gml-card-header">
-        <span class="gml-card-lang">GML Code</span>
+        <span class="gml-card-lang">${escapeHtml(t('renderer.gmlLang'))}</span>
         ${badgeHtml}
       </div>
       <pre class="gml-pre"><code class="gml-code">${highlightGml(code)}</code></pre>
       ${
         explainLines !== null
           ? `<div class="gml-explain-panel">
-              <div class="gml-explain-title">Penjelasan Fungsi Kode</div>
+              <div class="gml-explain-title">${escapeHtml(t('renderer.gmlExplainTitle'))}</div>
               <div class="gml-explain-body">${explainHtml}</div>
             </div>`
           : ''
@@ -292,12 +293,12 @@ function renderGmlCardHtml(code, explainLines, allowCopy) {
 
 function renderCalloutBlock(kind, innerLines) {
   const defaults = {
-    mission: "Today's Mission",
-    tip: 'Tips Belajar',
-    warning: 'Perhatian / Quick Fix',
+    mission: t('renderer.callout.mission'),
+    tip: t('renderer.callout.tip'),
+    warning: t('renderer.callout.warning'),
   };
 
-  let title = defaults[kind] || 'Catatan';
+  let title = defaults[kind] || t('renderer.callout.default');
   const bodyLines = [];
 
   for (const raw of innerLines) {
@@ -364,7 +365,7 @@ export function renderRichContent(rawText, options = {}) {
 
   const normalized = String(rawText ?? '').replace(/\r\n/g, '\n').trim();
   if (!normalized) {
-    return '<p class="text-muted">Belum ada teks materi.</p>';
+    return `<p class="text-muted">${escapeHtml(t('renderer.emptyText'))}</p>`;
   }
 
   const lines = normalized.split('\n');

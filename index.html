@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-i18n-title="login.pageTitle">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -16,11 +16,12 @@
 <body>
   <main class="auth-page">
     <section class="auth-card" aria-labelledby="login-heading">
+      <div class="auth-lang-bar" id="login-lang-slot"></div>
       <div class="auth-brand">
         <img src="./assets/images/logo.svg" alt="Logo GameMaker LMS" />
         <div>
           <h1 id="login-heading" class="auth-brand-title">GameMaker LMS</h1>
-          <div class="auth-brand-sub">Portal Pembelajaran GameMaker</div>
+          <div class="auth-brand-sub" data-i18n="login.subtitle">Portal Pembelajaran GameMaker</div>
         </div>
       </div>
 
@@ -29,13 +30,14 @@
 
       <form id="login-form" class="form-stack" novalidate>
         <div class="form-group">
-          <label class="form-label" for="username">Username</label>
+          <label class="form-label" for="username" data-i18n="login.usernameLabel">Username</label>
           <input
             class="input"
             type="text"
             id="username"
             name="username"
             placeholder="Contoh: STD20260001"
+            data-i18n-placeholder="login.usernamePlaceholder"
             autocomplete="username"
             required
             autofocus
@@ -43,7 +45,7 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="password">Password</label>
+          <label class="form-label" for="password" data-i18n="login.passwordLabel">Password</label>
           <div class="password-field">
             <input
               class="input"
@@ -51,6 +53,7 @@
               id="password"
               name="password"
               placeholder="Masukkan password"
+              data-i18n-placeholder="login.passwordPlaceholder"
               autocomplete="current-password"
               required
             />
@@ -59,16 +62,17 @@
               class="password-toggle-btn"
               data-toggle-password="password"
               aria-label="Tampilkan password"
+              data-i18n-aria="common.showPassword"
             ></button>
           </div>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block" id="login-submit-btn">
+        <button type="submit" class="btn btn-primary btn-block" id="login-submit-btn" data-i18n="login.submit">
           Masuk
         </button>
       </form>
 
-      <p class="text-xs text-muted" style="margin-top: 1.25rem; text-align: center;">
+      <p class="text-xs text-muted" style="margin-top: 1.25rem; text-align: center;" data-i18n="login.footerNote">
         Akun dibuat dan dikelola oleh pengajar. Hubungi teacher jika lupa password.
       </p>
     </section>

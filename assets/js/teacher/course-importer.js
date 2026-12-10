@@ -1,4 +1,6 @@
+import { t } from '../i18n.js';
 import { closeModal, openModal, renderAlert, showToast } from '../ui.js';
+import { escapeHtml } from '../utils.js';
 import { parseAndValidateCourseImport, SAMPLE_IMPORT_TEMPLATE } from './import-schema.js';
 
 const GEMINI_PROMPT_TEMPLATE = `Ubah materi PDF ini menjadi JSON terstruktur untuk diimpor ke GameMaker LMS v2.0.
@@ -30,7 +32,7 @@ ${JSON.stringify(SAMPLE_IMPORT_TEMPLATE, null, 2)}`;
 
 export function openCourseImportModal({ supabase, courseId, existingMeetingsCount, onImported }) {
   openModal({
-    title: 'Import Materi & Kuis dari JSON (v2)',
+    title: t('importer.modalTitle'),
     size: 'lg',
     bodyHtml: `
       <div class="form-stack">
@@ -38,33 +40,31 @@ export function openCourseImportModal({ supabase, courseId, existingMeetingsCoun
 
         <div class="alert alert-info">
           <div>
-            <strong>Format Import v2 siap pakai:</strong> mendukung <code>is_locked</code> per meeting,
-            <code>:::vocab</code>, <code>:::gml</code> + wajib <code>@explain</code>, tabel, <code>[[Shortcut]]</code>,
-            <code>:::mission</code>/<code>:::tip</code>, serta slot gambar otomatis (<code>image_slot</code> &amp; <code>image_compare</code>).
+            ${t('importer.infoBanner')}
           </div>
         </div>
 
         <details style="background: var(--bg-subtle); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.65rem 0.9rem;">
-          <summary style="cursor: pointer; font-weight: 700; font-size: 0.875rem;">Lihat Panduan Singkat Tipe Konten JSON v2</summary>
+          <summary style="cursor: pointer; font-weight: 700; font-size: 0.875rem;">${escapeHtml(t('importer.guideSummary'))}</summary>
           <div class="text-xs text-secondary" style="margin-top: 0.55rem; line-height: 1.55;">
-            <div>• <code>"type": "text"</code> → isi <code>body</code> (mendukung <code>:::vocab</code>, <code>:::mission</code>, <code>| Tabel |</code>, <code>[[F5]]</code>, dan <code>:::gml</code> yang <strong>wajib</strong> memiliki <code>@explain</code>).</div>
-            <div>• <code>"type": "image_slot"</code> → isi <code>title</code> &amp; <code>placeholder_hint</code> (otomatis jadi kartu slot kuning siap upload 1-klik).</div>
-            <div>• <code>"type": "image_compare"</code> → isi <code>title</code>, <code>before_label</code>, <code>after_label</code>, &amp; <code>placeholder_hint</code>.</div>
-            <div>• <code>"type": "video"</code> → isi <code>title</code> &amp; <code>url</code> (YouTube Unlisted / Vimeo / Drive).</div>
+            <div>${t('importer.guideText')}</div>
+            <div>${t('importer.guideSlot')}</div>
+            <div>${t('importer.guideCompare')}</div>
+            <div>${t('importer.guideVideo')}</div>
           </div>
         </details>
 
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" id="copy-gemini-prompt-btn">Salin Prompt Gemini v2</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="fill-sample-json-btn">Isi Contoh JSON v2</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="copy-gemini-prompt-btn">${escapeHtml(t('importer.copyPromptBtn'))}</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="fill-sample-json-btn">${escapeHtml(t('importer.fillSampleBtn'))}</button>
           <label class="btn btn-secondary btn-sm" style="cursor: pointer;">
-            Pilih File .json
+            ${escapeHtml(t('importer.chooseFileBtn'))}
             <input type="file" id="import-json-file" accept=".json,application/json" class="sr-only" />
           </label>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="import-json-text">Tempel JSON di Sini</label>
+          <label class="form-label" for="import-json-text">${escapeHtml(t('importer.textareaLabel'))}</label>
           <textarea
             class="textarea font-mono"
             id="import-json-text"
@@ -76,8 +76,8 @@ export function openCourseImportModal({ supabase, courseId, existingMeetingsCoun
         <div id="import-progress-text" class="text-sm text-secondary hidden"></div>
 
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.25rem;">
-          <button type="button" class="btn btn-secondary" id="import-cancel-btn">Batal</button>
-          <button type="button" class="btn btn-primary" id="import-submit-btn">Validasi &amp; Import</button>
+          <button type="button" class="btn btn-secondary" id="import-cancel-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="button" class="btn btn-primary" id="import-submit-btn">${escapeHtml(t('importer.submitBtn'))}</button>
         </div>
       </div>
     `,
@@ -93,10 +93,10 @@ export function openCourseImportModal({ supabase, courseId, existingMeetingsCoun
   document.getElementById('copy-gemini-prompt-btn')?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(GEMINI_PROMPT_TEMPLATE);
-      showToast('Prompt Gemini v2 berhasil disalin ke clipboard.', 'success');
+      showToast(t('importer.promptCopiedToast'), 'success');
     } catch {
       textarea.value = GEMINI_PROMPT_TEMPLATE;
-      showToast('Clipboard diblokir browser; prompt ditampilkan di kotak teks.', 'default');
+      showToast(t('importer.promptClipboardFallback'), 'default');
     }
   });
 
@@ -114,7 +114,7 @@ export function openCourseImportModal({ supabase, courseId, existingMeetingsCoun
     errBox.innerHTML = '';
     const raw = textarea.value.trim();
     if (!raw) {
-      errBox.innerHTML = renderAlert('Tempel JSON atau pilih file .json terlebih dahulu.', 'error');
+      errBox.innerHTML = renderAlert(t('importer.emptyInputError'), 'error');
       return;
     }
 
@@ -127,7 +127,7 @@ export function openCourseImportModal({ supabase, courseId, existingMeetingsCoun
     }
 
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Mengimpor...';
+    submitBtn.textContent = t('importer.importingBtn');
     progressEl.classList.remove('hidden');
 
     try {
@@ -142,7 +142,11 @@ export function openCourseImportModal({ supabase, courseId, existingMeetingsCoun
 
       for (let mIdx = 0; mIdx < parsed.meetings.length; mIdx += 1) {
         const m = parsed.meetings[mIdx];
-        progressEl.textContent = `Mengimpor meeting ${mIdx + 1}/${parsed.meetings.length}: ${m.title}...`;
+        progressEl.textContent = t('importer.progressText', {
+          current: mIdx + 1,
+          total: parsed.meetings.length,
+          title: m.title,
+        });
 
         const { data: insertedMeeting, error: mErr } = await supabase
           .from('meetings')
@@ -251,16 +255,22 @@ export function openCourseImportModal({ supabase, courseId, existingMeetingsCoun
 
       closeModal();
       const slotNote =
-        summary.imageSlots > 0 ? `, ${summary.imageSlots} slot gambar siap upload` : '';
+        summary.imageSlots > 0 ? t('importer.slotNote', { count: summary.imageSlots }) : '';
       showToast(
-        `Berhasil impor ${summary.meetings} meeting, ${summary.topics} topic, ${summary.quizzes} kuis (${summary.questions} soal)${slotNote}.`,
+        t('importer.successToast', {
+          meetings: summary.meetings,
+          topics: summary.topics,
+          quizzes: summary.quizzes,
+          questions: summary.questions,
+          slotNote,
+        }),
         'success'
       );
       await onImported?.();
     } catch (err) {
-      errBox.innerHTML = renderAlert(err?.message || 'Gagal mengimpor JSON.', 'error');
+      errBox.innerHTML = renderAlert(err?.message || t('importer.importError'), 'error');
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Validasi & Import';
+      submitBtn.textContent = t('importer.submitBtn');
       progressEl.classList.add('hidden');
     }
   });

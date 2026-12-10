@@ -20,6 +20,13 @@ import {
   highlightGml,
   renderRichContent,
 } from '../assets/js/content-renderer.js';
+import {
+  getDateLocale,
+  getLang,
+  renderLanguageToggle,
+  setLang,
+  t,
+} from '../assets/js/i18n.js';
 
 test('toInternalEmail normalizes username to internal email', () => {
   assert.equal(toInternalEmail('TCH0001'), 'tch0001@lms.internal');
@@ -353,4 +360,50 @@ test('parseAndValidateCourseImport v2 supports is_locked, image_slot, image_comp
       }),
     /tidak didukung/
   );
+});
+
+test('i18n switches between Indonesian and English with localStorage persistence and updates renderer/utils', () => {
+  const store = new Map();
+  const prevWindow = globalThis.window;
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+    },
+  };
+
+  try {
+    assert.equal(getLang(), 'id');
+    assert.equal(getDateLocale(), 'id-ID');
+    assert.equal(t('student.meeting.markCompleteBtn'), 'Tandai Selesai Dibaca');
+
+    setLang('en');
+    assert.equal(getLang(), 'en');
+    assert.equal(store.get('gm_lms_lang'), 'en');
+    assert.equal(getDateLocale(), 'en-US');
+    assert.equal(t('student.meeting.markCompleteBtn'), 'Mark as Read');
+    assert.match(renderLanguageToggle(), /data-set-lang="en"[^>]*aria-pressed="true"/);
+
+    const gmlHtmlEn = renderRichContent(
+      ':::gml\n```gml\nx += 4;\n```\n@explain\n- Move right\n:::',
+      { allowCopy: false }
+    );
+    assert.match(gmlHtmlEn, /Code Function Explanation/);
+
+    const seqEn = buildCourseSequence(
+      [{ id: 'm1', order_index: 1 }],
+      [{ id: 't1', meeting_id: 'm1', title: 'Movement', order_index: 1 }],
+      [{ id: 'q1', topic_id: 't1', title: 'Check', order_index: 1 }]
+    );
+    assert.equal(seqEn[1].label, 'Quiz: Check');
+
+    // Invalid lang falls back to Indonesian
+    setLang('fr');
+    assert.equal(getLang(), 'id');
+    assert.equal(t('nav.logout'), 'Keluar');
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+  }
 });

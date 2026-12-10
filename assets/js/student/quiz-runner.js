@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { callEdgeFunction } from '../supabase-client.js';
 import { closeModal, openModal, renderAlert, renderLoadingState, showToast } from '../ui.js';
 import { escapeHtml, formatDateTime } from '../utils.js';
@@ -22,7 +23,7 @@ export async function renderQuizRunner({
   onBackToTopic,
   onAttemptSaved,
 }) {
-  container.innerHTML = renderLoadingState('Menyiapkan kuis...');
+  container.innerHTML = renderLoadingState(t('quiz.loading'));
 
   try {
     const { data: questions, error: qErr } = await supabase
@@ -35,7 +36,7 @@ export async function renderQuizRunner({
 
     if (!questions || questions.length === 0) {
       container.innerHTML = `
-        ${renderAlert('Kuis ini belum memiliki soal dari pengajar.', 'info')}
+        ${renderAlert(t('quiz.noQuestions'), 'info')}
         <div class="quiz-bottom-bar" style="margin-top: 1.5rem;">
           ${prevStep ? `<button type="button" class="btn btn-secondary" id="qz-nav-prev">← ${escapeHtml(prevStep.label)}</button>` : '<span></span>'}
           ${nextStep ? `<button type="button" class="btn btn-primary" id="qz-nav-next">${escapeHtml(nextStep.label)} →</button>` : '<span></span>'}
@@ -78,7 +79,7 @@ export async function renderQuizRunner({
       onAttemptSaved,
     });
   } catch (err) {
-    container.innerHTML = renderAlert(err?.message || 'Gagal memuat soal kuis.', 'error');
+    container.innerHTML = renderAlert(err?.message || t('quiz.loadQuestionsError'), 'error');
   }
 }
 
@@ -102,33 +103,30 @@ function renderQuizOverview({
     <div class="quiz-intro-banner">
       <div style="flex: 1;">
         <div class="inline-actions" style="margin-bottom: 0.5rem;">
-          <span class="badge badge-primary">${questions.length} Soal</span>
-          <span class="badge badge-neutral">KKM: ${quiz.passing_score}</span>
+          <span class="badge badge-primary">${escapeHtml(t('quiz.questionCount', { count: questions.length }))}</span>
+          <span class="badge badge-neutral">${escapeHtml(t('student.meeting.passingScoreLabel', { score: quiz.passing_score }))}</span>
           ${
             bestScore !== null
-              ? `<span class="badge ${passed ? 'badge-success' : 'badge-warning'}">Nilai Terbaik: ${bestScore}</span>`
+              ? `<span class="badge ${passed ? 'badge-success' : 'badge-warning'}">${escapeHtml(t('quiz.bestScoreBadge', { score: bestScore }))}</span>`
               : ''
           }
         </div>
         <h2 style="font-size: 1.35rem; margin-bottom: 0.4rem;">${escapeHtml(quiz.title)}</h2>
         <p class="text-secondary text-sm" style="margin-bottom: 1.25rem;">
-          ${escapeHtml(
-            quiz.description ||
-              'Uji pemahamanmu pada materi ini. Kamu boleh mengulang kuis kapan saja untuk mendapatkan nilai terbaik!'
-          )}
+          ${escapeHtml(quiz.description || t('quiz.defaultDesc'))}
         </p>
         <div class="inline-actions">
           <button type="button" class="btn btn-primary" id="qz-open-ready-btn">
-            ${quizAttempts.length > 0 ? 'Coba Lagi' : 'Mulai Kuis'}
+            ${escapeHtml(quizAttempts.length > 0 ? t('quiz.tryAgain') : t('student.meeting.startQuiz'))}
           </button>
           ${
             quizAttempts.length > 0
-              ? `<button type="button" class="btn btn-secondary" id="qz-history-btn">Riwayat Nilai (${quizAttempts.length})</button>`
+              ? `<button type="button" class="btn btn-secondary" id="qz-history-btn">${escapeHtml(t('quiz.scoreHistory', { count: quizAttempts.length }))}</button>`
               : ''
           }
         </div>
       </div>
-      <img src="${BOT_IMAGE_SRC}" alt="Ilustrasi GameMaker Buddy" />
+      <img src="${BOT_IMAGE_SRC}" alt="${escapeHtml(t('quiz.buddyAlt'))}" />
     </div>
 
     <div class="quiz-bottom-bar" style="margin-top: 1.75rem; border-top: 0; padding-top: 0;">
@@ -218,16 +216,16 @@ function renderQuizOverview({
 
 function openAttemptHistoryModal({ supabase, quiz, quizAttempts, onOpenReview }) {
   openModal({
-    title: `Riwayat Nilai — ${quiz.title}`,
+    title: t('quiz.historyModalTitle', { title: quiz.title }),
     bodyHtml: `
       <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th>Tanggal</th>
-              <th>Nilai</th>
-              <th>Status</th>
-              <th>Aksi</th>
+              <th>${escapeHtml(t('quiz.colDate'))}</th>
+              <th>${escapeHtml(t('quiz.colScore'))}</th>
+              <th>${escapeHtml(t('quiz.colStatus'))}</th>
+              <th>${escapeHtml(t('quiz.colAction'))}</th>
             </tr>
           </thead>
           <tbody>
@@ -240,12 +238,12 @@ function openAttemptHistoryModal({ supabase, quiz, quizAttempts, onOpenReview })
                 <td>
                   ${
                     att.passed
-                      ? '<span class="badge badge-success">Lulus</span>'
-                      : '<span class="badge badge-warning">Belum Lulus</span>'
+                      ? `<span class="badge badge-success">${escapeHtml(t('common.passed'))}</span>`
+                      : `<span class="badge badge-warning">${escapeHtml(t('common.notPassed'))}</span>`
                   }
                 </td>
                 <td>
-                  <button type="button" class="btn btn-secondary btn-sm" data-open-review="${att.id}">Pembahasan</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-open-review="${att.id}">${escapeHtml(t('quiz.reviewBtn'))}</button>
                 </td>
               </tr>
             `
@@ -255,7 +253,7 @@ function openAttemptHistoryModal({ supabase, quiz, quizAttempts, onOpenReview })
         </table>
       </div>
     `,
-    footerHtml: `<button type="button" class="btn btn-primary" id="close-hist-btn">Tutup</button>`,
+    footerHtml: `<button type="button" class="btn btn-primary" id="close-hist-btn">${escapeHtml(t('common.close'))}</button>`,
   });
 
   document.getElementById('close-hist-btn')?.addEventListener('click', closeModal);
@@ -279,15 +277,15 @@ function renderReadyScreen({
 }) {
   container.innerHTML = `
     <div class="quiz-ready-screen animate-slide-up">
-      <h2>Siap Mulai?</h2>
+      <h2>${escapeHtml(t('quiz.readyTitle'))}</h2>
       <p class="text-secondary">
-        Ayo jawab <strong>${questions.length} pertanyaan</strong> dengan teliti! Nilai minimal lulus adalah <strong>${quiz.passing_score}</strong>.
+        ${t('quiz.readyDesc', { count: questions.length, passing: quiz.passing_score })}
       </p>
       <div class="inline-actions" style="justify-content: center; margin-top: 1.25rem;">
-        <button type="button" class="btn btn-secondary" id="ready-back-btn">Batal</button>
-        <button type="button" class="btn btn-primary" id="ready-start-btn">Lanjut Mulai</button>
+        <button type="button" class="btn btn-secondary" id="ready-back-btn">${escapeHtml(t('common.cancel'))}</button>
+        <button type="button" class="btn btn-primary" id="ready-start-btn">${escapeHtml(t('quiz.startNow'))}</button>
       </div>
-      <img src="${BOT_IMAGE_SRC}" alt="GameMaker Buddy menyemangati siswa" />
+      <img src="${BOT_IMAGE_SRC}" alt="${escapeHtml(t('quiz.buddyCheerAlt'))}" />
     </div>
   `;
 
@@ -342,7 +340,7 @@ function startSingleQuestionRunner({
     <div class="quiz-single-wrap">
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.5rem;">
         <span class="text-sm text-secondary" id="quiz-progress-label"></span>
-        <button type="button" class="btn btn-ghost btn-sm" id="q-quit-btn">Keluar Kuis</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="q-quit-btn">${escapeHtml(t('quiz.quit'))}</button>
       </div>
       <div class="progress-track" style="margin-bottom: 1.5rem;">
         <div class="progress-fill" id="quiz-progress-fill" style="width: 0%;"></div>
@@ -363,7 +361,7 @@ function startSingleQuestionRunner({
     const currentSelected = selectedAnswers[q.id] || null;
     const pct = Math.round(((currentIdx + 1) / total) * 100);
 
-    progressLabel.innerHTML = `Pertanyaan <strong>${currentIdx + 1}</strong> dari <strong>${total}</strong>`;
+    progressLabel.innerHTML = t('quiz.progressLabel', { current: currentIdx + 1, total });
     requestAnimationFrame(() => {
       progressFill.style.width = `${pct}%`;
     });
@@ -396,13 +394,13 @@ function startSingleQuestionRunner({
           <div>
             ${
               currentIdx > 0
-                ? `<button type="button" class="btn btn-secondary" id="q-prev-btn">← Sebelumnya</button>`
+                ? `<button type="button" class="btn btn-secondary" id="q-prev-btn">← ${escapeHtml(t('common.previous'))}</button>`
                 : ''
             }
           </div>
           <div>
             <button type="button" class="btn btn-primary" id="q-next-btn">
-              ${isLast ? 'Kirim Jawaban' : 'Selanjutnya →'}
+              ${escapeHtml(isLast ? t('quiz.submitAnswers') : `${t('common.next')} →`)}
             </button>
           </div>
         </div>
@@ -428,7 +426,7 @@ function startSingleQuestionRunner({
     document.getElementById('q-next-btn')?.addEventListener('click', async () => {
       const errBox = document.getElementById('q-step-error');
       if (!selectedAnswers[q.id]) {
-        errBox.innerHTML = renderAlert('Pilih salah satu jawaban terlebih dahulu ya.', 'warning');
+        errBox.innerHTML = renderAlert(t('quiz.selectOptionWarning'), 'warning');
         return;
       }
 
@@ -440,7 +438,7 @@ function startSingleQuestionRunner({
 
       const submitBtn = document.getElementById('q-next-btn');
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Memeriksa jawaban...';
+      submitBtn.textContent = t('quiz.checkingAnswers');
 
       try {
         const result = await callEdgeFunction('submit-quiz', {
@@ -448,7 +446,7 @@ function startSingleQuestionRunner({
           answers: selectedAnswers,
         });
 
-        showToast('Kuis selesai dinilai!', 'success');
+        showToast(t('quiz.gradedToast'), 'success');
         await onAttemptSaved?.();
 
         renderReviewScreen({
@@ -473,9 +471,9 @@ function startSingleQuestionRunner({
           onBackToOverview: onBackToTopic,
         });
       } catch (err) {
-        errBox.innerHTML = renderAlert(err?.message || 'Gagal mengirim jawaban kuis.', 'error');
+        errBox.innerHTML = renderAlert(err?.message || t('quiz.submitError'), 'error');
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Kirim Jawaban';
+        submitBtn.textContent = t('quiz.submitAnswers');
       }
     });
   }
@@ -493,7 +491,7 @@ async function loadAndRenderSavedReview({
   onRetry,
   onBackToOverview,
 }) {
-  container.innerHTML = renderLoadingState('Memuat pembahasan hasil kuis...');
+  container.innerHTML = renderLoadingState(t('quiz.loadingReview'));
   try {
     const { data, error } = await supabase.rpc('get_attempt_review', {
       p_attempt_id: attemptId,
@@ -511,7 +509,7 @@ async function loadAndRenderSavedReview({
       onBackToOverview,
     });
   } catch (err) {
-    container.innerHTML = renderAlert(err?.message || 'Gagal memuat pembahasan kuis.', 'error');
+    container.innerHTML = renderAlert(err?.message || t('quiz.loadReviewError'), 'error');
   }
 }
 
@@ -528,12 +526,12 @@ export function renderReviewScreen({
   container.innerHTML = `
     <div class="animate-slide-up" style="max-width: 780px; margin: 0 auto;">
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem;">
-        <button type="button" class="btn btn-secondary btn-sm" id="review-back-btn">← Kembali</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="review-back-btn">← ${escapeHtml(t('common.back'))}</button>
         <div class="inline-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="review-retry-btn">Ulangi Kuis</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="review-retry-btn">${escapeHtml(t('student.meeting.retryQuiz'))}</button>
           ${
             nextStep
-              ? `<button type="button" class="btn btn-primary btn-sm" id="review-next-btn">Lanjut: ${escapeHtml(nextStep.label)} →</button>`
+              ? `<button type="button" class="btn btn-primary btn-sm" id="review-next-btn">${escapeHtml(t('quiz.nextStepPrefix', { label: nextStep.label }))} →</button>`
               : ''
           }
         </div>
@@ -542,10 +540,14 @@ export function renderReviewScreen({
       <div class="card" style="margin-bottom: 1.5rem; border-color: ${attempt.passed ? 'var(--color-success-border)' : 'var(--color-warning-border)'};">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
           <div>
-            <div class="text-xs text-muted">Hasil Kuis • ${escapeHtml(formatDateTime(attempt.submitted_at))}</div>
+            <div class="text-xs text-muted">${escapeHtml(t('quiz.resultMeta', { date: formatDateTime(attempt.submitted_at) }))}</div>
             <h2 style="margin-top: 0.2rem;">${escapeHtml(quiz.title)}</h2>
             <div class="text-sm text-secondary" style="margin-top: 0.25rem;">
-              Benar <strong>${attempt.correct_count} dari ${attempt.total_questions}</strong> soal (KKM: ${quiz.passing_score})
+              ${t('quiz.correctCount', {
+                correct: attempt.correct_count,
+                total: attempt.total_questions,
+                passing: quiz.passing_score,
+              })}
             </div>
           </div>
           <div style="text-align: right;">
@@ -555,26 +557,26 @@ export function renderReviewScreen({
             <div style="margin-top: 0.35rem;">
               ${
                 attempt.passed
-                  ? '<span class="badge badge-success">Hebat! Lulus</span>'
-                  : '<span class="badge badge-warning">Belum Lulus — Coba Lagi!</span>'
+                  ? `<span class="badge badge-success">${escapeHtml(t('quiz.passedCelebration'))}</span>`
+                  : `<span class="badge badge-warning">${escapeHtml(t('quiz.notPassedEncourage'))}</span>`
               }
             </div>
           </div>
         </div>
       </div>
 
-      <h3 style="margin-bottom: 0.875rem;">Pembahasan Soal</h3>
+      <h3 style="margin-bottom: 0.875rem;">${escapeHtml(t('quiz.reviewHeading'))}</h3>
 
       ${(items ?? [])
         .map((item, idx) => {
           return `
             <div class="quiz-question-card">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
-                <span class="text-xs text-muted">Soal ${idx + 1}</span>
+                <span class="text-xs text-muted">${escapeHtml(t('quiz.questionNumber', { num: idx + 1 }))}</span>
                 ${
                   item.is_correct
-                    ? '<span class="badge badge-success">Benar</span>'
-                    : '<span class="badge badge-danger">Kurang Tepat</span>'
+                    ? `<span class="badge badge-success">${escapeHtml(t('quiz.correctBadge'))}</span>`
+                    : `<span class="badge badge-danger">${escapeHtml(t('quiz.wrongBadge'))}</span>`
                 }
               </div>
               <div style="font-weight: 600; margin: 0.35rem 0 0.5rem;">
@@ -590,14 +592,14 @@ export function renderReviewScreen({
 
                   if (isCorrectOpt) {
                     cls += ' review-correct';
-                    suffix = ' — Jawaban Benar';
+                    suffix = t('quiz.correctAnswerSuffix');
                   } else if (isSelected && !item.is_correct) {
                     cls += ' review-wrong';
-                    suffix = ' — Pilihanmu';
+                    suffix = t('quiz.yourChoiceSuffix');
                   }
 
                   if (isSelected && isCorrectOpt) {
-                    suffix = ' — Pilihanmu (Benar)';
+                    suffix = t('quiz.yourChoiceCorrectSuffix');
                   }
 
                   return `
@@ -613,7 +615,7 @@ export function renderReviewScreen({
 
               ${
                 item.explanation
-                  ? `<div class="explanation-box"><strong>Pembahasan:</strong> ${escapeHtml(item.explanation)}</div>`
+                  ? `<div class="explanation-box"><strong>${escapeHtml(t('quiz.explanationLabel'))}</strong> ${escapeHtml(item.explanation)}</div>`
                   : ''
               }
             </div>

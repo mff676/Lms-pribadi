@@ -4,6 +4,7 @@ import {
   findEmptyGmlExplanations,
   renderRichContent,
 } from '../content-renderer.js';
+import { t } from '../i18n.js';
 import { bindLightbox } from '../lightbox.js';
 import { closeModal, openModal, renderAlert, showToast } from '../ui.js';
 import { escapeHtml, parseVideoEmbed, sanitizeFileName } from '../utils.js';
@@ -53,7 +54,7 @@ function insertAtCursor(textarea, snippet) {
 
 async function uploadMaterialFile(supabase, courseId, topicId, file) {
   if (file.size > 50 * 1024 * 1024) {
-    throw new Error('Ukuran file maksimal 50 MB.');
+    throw new Error(t('blockModal.maxFileError'));
   }
   const path = `courses/${courseId}/topics/${topicId}/${Date.now()}-${sanitizeFileName(file.name)}`;
   const { error } = await supabase.storage.from(CONFIG.STORAGE_BUCKET).upload(path, file, {
@@ -85,10 +86,10 @@ export async function uploadSlotImage({ supabase, courseId, block, slotKey, file
       await supabase.storage.from(CONFIG.STORAGE_BUCKET).remove([oldPath]);
     }
 
-    showToast('Gambar berhasil diunggah ke slot.', 'success');
+    showToast(t('blockModal.slotUploadedToast'), 'success');
     await onSaved?.();
   } catch (err) {
-    showToast(err?.message || 'Gagal mengunggah gambar.', 'error');
+    showToast(err?.message || t('blockModal.uploadError'), 'error');
   }
 }
 
@@ -111,10 +112,10 @@ export function openBlockModal({
     specificFieldsHtml = `
       <div class="form-group">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.35rem;">
-          <label class="form-label" for="blk-text">Isi Materi (Markdown v2)</label>
+          <label class="form-label" for="blk-text">${escapeHtml(t('blockModal.textLabel'))}</label>
           <div class="editor-tabs" role="tablist">
-            <button type="button" class="editor-tab-btn active" data-editor-tab="write" role="tab" aria-selected="true">Tulis</button>
-            <button type="button" class="editor-tab-btn" data-editor-tab="preview" role="tab" aria-selected="false">Preview Siswa</button>
+            <button type="button" class="editor-tab-btn active" data-editor-tab="write" role="tab" aria-selected="true">${escapeHtml(t('blockModal.tabWrite'))}</button>
+            <button type="button" class="editor-tab-btn" data-editor-tab="preview" role="tab" aria-selected="false">${escapeHtml(t('blockModal.tabPreview'))}</button>
           </div>
         </div>
 
@@ -122,7 +123,7 @@ export function openBlockModal({
           <div class="quick-insert-bar">
             <button type="button" class="btn btn-secondary btn-sm" data-insert-tpl="vocab">+ :::vocab</button>
             <button type="button" class="btn btn-secondary btn-sm" data-insert-tpl="gml">+ :::gml</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-insert-tpl="table">+ Tabel</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-insert-tpl="table">${escapeHtml(t('blockModal.insertTable'))}</button>
             <button type="button" class="btn btn-secondary btn-sm" data-insert-tpl="shortcut">+ [[Shortcut]]</button>
             <button type="button" class="btn btn-secondary btn-sm" data-insert-tpl="mission">+ :::mission</button>
             <button type="button" class="btn btn-secondary btn-sm" data-insert-tpl="tip">+ :::tip</button>
@@ -131,7 +132,7 @@ export function openBlockModal({
             class="textarea font-mono"
             id="blk-text"
             style="min-height: 240px; font-size: 0.85rem;"
-            placeholder="Mendukung heading (##), daftar (- ), tabel, [[Ctrl]], :::vocab, :::mission, dan :::gml dengan @explain..."
+            placeholder="${escapeHtml(t('blockModal.textPlaceholder'))}"
           >${escapeHtml(existing?.text_content || '')}</textarea>
         </div>
 
@@ -142,22 +143,22 @@ export function openBlockModal({
   } else if (blockType === 'image') {
     specificFieldsHtml = `
       <div class="form-group">
-        <label class="form-label" for="blk-file">Upload File Gambar</label>
+        <label class="form-label" for="blk-file">${escapeHtml(t('blockModal.uploadImageLabel'))}</label>
         <input class="input" type="file" id="blk-file" accept="image/*" ${existing?.storage_path ? '' : ''} />
         ${
           existing?.storage_path
-            ? `<span class="form-hint">File saat ini: <code>${escapeHtml(existing.storage_path)}</code> (kosongkan jika tidak ingin mengganti)</span>`
-            : `<span class="form-hint">File disimpan di private bucket Supabase Storage (maks. 50 MB).</span>`
+            ? `<span class="form-hint">${t('blockModal.currentFileHint', { path: escapeHtml(existing.storage_path) })}</span>`
+            : `<span class="form-hint">${escapeHtml(t('blockModal.storageHint'))}</span>`
         }
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label" for="blk-caption">Caption Gambar (opsional)</label>
-          <input class="input" type="text" id="blk-caption" value="${escapeHtml(meta.caption || '')}" placeholder="Keterangan singkat di bawah gambar" />
+          <label class="form-label" for="blk-caption">${escapeHtml(t('blockModal.captionLabel'))}</label>
+          <input class="input" type="text" id="blk-caption" value="${escapeHtml(meta.caption || '')}" placeholder="${escapeHtml(t('blockModal.captionPlaceholder'))}" />
         </div>
         <div class="form-group">
-          <label class="form-label" for="blk-placeholder-hint">Catatan Slot (opsional)</label>
-          <input class="input" type="text" id="blk-placeholder-hint" value="${escapeHtml(meta.placeholder_hint || '')}" placeholder="Petunjuk nama file jika belum diupload" />
+          <label class="form-label" for="blk-placeholder-hint">${escapeHtml(t('blockModal.slotHintLabel'))}</label>
+          <input class="input" type="text" id="blk-placeholder-hint" value="${escapeHtml(meta.placeholder_hint || '')}" placeholder="${escapeHtml(t('blockModal.slotHintPlaceholder'))}" />
         </div>
       </div>
     `;
@@ -165,62 +166,62 @@ export function openBlockModal({
     specificFieldsHtml = `
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label" for="blk-before-label">Label Sebelum (Before)</label>
-          <input class="input" type="text" id="blk-before-label" value="${escapeHtml(meta.before_label || 'Sebelum')}" placeholder="Contoh: Salah (Top Left)" required />
+          <label class="form-label" for="blk-before-label">${escapeHtml(t('blockModal.beforeLabel'))}</label>
+          <input class="input" type="text" id="blk-before-label" value="${escapeHtml(meta.before_label || t('common.before'))}" placeholder="${escapeHtml(t('blockModal.beforePlaceholder'))}" required />
         </div>
         <div class="form-group">
-          <label class="form-label" for="blk-after-label">Label Sesudah (After)</label>
-          <input class="input" type="text" id="blk-after-label" value="${escapeHtml(meta.after_label || 'Sesudah')}" placeholder="Contoh: Benar (Middle Left)" required />
+          <label class="form-label" for="blk-after-label">${escapeHtml(t('blockModal.afterLabel'))}</label>
+          <input class="input" type="text" id="blk-after-label" value="${escapeHtml(meta.after_label || t('common.after'))}" placeholder="${escapeHtml(t('blockModal.afterPlaceholder'))}" required />
         </div>
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label" for="blk-file">Upload Gambar Before</label>
+          <label class="form-label" for="blk-file">${escapeHtml(t('blockModal.uploadBeforeLabel'))}</label>
           <input class="input" type="file" id="blk-file" accept="image/*" />
           ${
             existing?.storage_path
-              ? `<span class="form-hint">Terupload: <code>${escapeHtml(existing.storage_path)}</code></span>`
-              : `<span class="form-hint">Pilih gambar kondisi sebelum.</span>`
+              ? `<span class="form-hint">${t('blockModal.uploadedHint', { path: escapeHtml(existing.storage_path) })}</span>`
+              : `<span class="form-hint">${escapeHtml(t('blockModal.beforeHint'))}</span>`
           }
         </div>
         <div class="form-group">
-          <label class="form-label" for="blk-file-secondary">Upload Gambar After</label>
+          <label class="form-label" for="blk-file-secondary">${escapeHtml(t('blockModal.uploadAfterLabel'))}</label>
           <input class="input" type="file" id="blk-file-secondary" accept="image/*" />
           ${
             existing?.secondary_storage_path
-              ? `<span class="form-hint">Terupload: <code>${escapeHtml(existing.secondary_storage_path)}</code></span>`
-              : `<span class="form-hint">Pilih gambar kondisi sesudah.</span>`
+              ? `<span class="form-hint">${t('blockModal.uploadedHint', { path: escapeHtml(existing.secondary_storage_path) })}</span>`
+              : `<span class="form-hint">${escapeHtml(t('blockModal.afterHint'))}</span>`
           }
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label" for="blk-placeholder-hint">Catatan Slot (opsional)</label>
-        <input class="input" type="text" id="blk-placeholder-hint" value="${escapeHtml(meta.placeholder_hint || '')}" placeholder="Contoh: Upload gambar perbandingan origin meriam" />
+        <label class="form-label" for="blk-placeholder-hint">${escapeHtml(t('blockModal.slotHintLabel'))}</label>
+        <input class="input" type="text" id="blk-placeholder-hint" value="${escapeHtml(meta.placeholder_hint || '')}" placeholder="${escapeHtml(t('blockModal.compareHintPlaceholder'))}" />
       </div>
     `;
   } else if (blockType === 'pdf') {
     specificFieldsHtml = `
       <div class="form-group">
-        <label class="form-label" for="blk-file">Upload File PDF</label>
+        <label class="form-label" for="blk-file">${escapeHtml(t('blockModal.uploadPdfLabel'))}</label>
         <input class="input" type="file" id="blk-file" accept="application/pdf" ${isEdit ? '' : 'required'} />
         ${
           existing?.storage_path
-            ? `<span class="form-hint">File saat ini: <code>${escapeHtml(existing.storage_path)}</code> (kosongkan jika tidak ingin mengganti)</span>`
-            : `<span class="form-hint">File disimpan di private bucket Supabase Storage (maks. 50 MB).</span>`
+            ? `<span class="form-hint">${t('blockModal.currentFileHint', { path: escapeHtml(existing.storage_path) })}</span>`
+            : `<span class="form-hint">${escapeHtml(t('blockModal.storageHint'))}</span>`
         }
       </div>
     `;
   } else if (blockType === 'video') {
     specificFieldsHtml = `
       <div class="form-group">
-        <label class="form-label" for="blk-video-url">Link Video Eksternal (YouTube Unlisted / Vimeo / Google Drive)</label>
+        <label class="form-label" for="blk-video-url">${escapeHtml(t('blockModal.videoUrlLabel'))}</label>
         <input class="input" type="url" id="blk-video-url" value="${escapeHtml(existing?.external_url || '')}" placeholder="https://www.youtube.com/watch?v=..." />
-        <span class="form-hint">Direkomendasikan memakai YouTube Unlisted agar hemat kuota storage.</span>
+        <span class="form-hint">${escapeHtml(t('blockModal.videoUrlHint'))}</span>
       </div>
       <div class="form-group">
-        <label class="form-label" for="blk-file">Atau Upload File Video (opsional, MP4/WebM)</label>
+        <label class="form-label" for="blk-file">${escapeHtml(t('blockModal.videoFileLabel'))}</label>
         <input class="input" type="file" id="blk-file" accept="video/mp4,video/webm" />
-        ${existing?.storage_path ? `<span class="form-hint">File video tersimpan: <code>${escapeHtml(existing.storage_path)}</code></span>` : ''}
+        ${existing?.storage_path ? `<span class="form-hint">${t('blockModal.videoSavedHint', { path: escapeHtml(existing.storage_path) })}</span>` : ''}
       </div>
     `;
   }
@@ -228,25 +229,28 @@ export function openBlockModal({
   const labelType = blockType === 'image_compare' ? 'BEFORE VS AFTER' : blockType.toUpperCase();
 
   openModal({
-    title: `${isEdit ? 'Edit' : 'Tambah'} Materi (${labelType})`,
+    title: t('blockModal.modalTitle', {
+      mode: isEdit ? t('blockModal.modeEdit') : t('blockModal.modeAdd'),
+      type: labelType,
+    }),
     size: blockType === 'text' || blockType === 'image_compare' ? 'lg' : 'md',
     bodyHtml: `
       <form id="block-form" class="form-stack">
         <div id="modal-error"></div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="blk-title">Judul Blok (opsional)</label>
-            <input class="input" type="text" id="blk-title" value="${escapeHtml(existing?.title || '')}" placeholder="Contoh: Penjelasan Object Event" />
+            <label class="form-label" for="blk-title">${escapeHtml(t('blockModal.blockTitleLabel'))}</label>
+            <input class="input" type="text" id="blk-title" value="${escapeHtml(existing?.title || '')}" placeholder="${escapeHtml(t('blockModal.blockTitlePlaceholder'))}" />
           </div>
           <div class="form-group">
-            <label class="form-label" for="blk-order">Urutan</label>
+            <label class="form-label" for="blk-order">${escapeHtml(t('teacher.editor.orderLabel'))}</label>
             <input class="input" type="number" min="1" id="blk-order" value="${orderVal}" required />
           </div>
         </div>
         ${specificFieldsHtml}
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-blk-btn">Simpan Materi</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-blk-btn">${escapeHtml(t('blockModal.saveBtn'))}</button>
         </div>
       </form>
     `,
@@ -264,7 +268,7 @@ export function openBlockModal({
       const missing = findEmptyGmlExplanations(textarea.value);
       if (missing.length > 0) {
         gmlWarningEl.innerHTML = renderAlert(
-          `Blok :::gml ke-${missing.join(', ')} belum memiliki isi @explain. Tambahkan penjelasan fungsi kode.`,
+          t('blockModal.gmlWarning', { indexes: missing.join(', ') }),
           'warning'
         );
         gmlWarningEl.classList.remove('hidden');
@@ -342,13 +346,13 @@ export function openBlockModal({
 
     if (blockType === 'text') {
       if (!textContent.trim()) {
-        errBox.innerHTML = renderAlert('Isi materi teks wajib diisi.', 'error');
+        errBox.innerHTML = renderAlert(t('blockModal.textRequired'), 'error');
         return;
       }
       const missingExplain = findEmptyGmlExplanations(textContent);
       if (missingExplain.length > 0) {
         errBox.innerHTML = renderAlert(
-          `Blok :::gml ke-${missingExplain.join(', ')} wajib memiliki bagian @explain yang terisi.`,
+          t('blockModal.gmlRequired', { indexes: missingExplain.join(', ') }),
           'error'
         );
         return;
@@ -356,13 +360,13 @@ export function openBlockModal({
     }
 
     if (blockType === 'video' && !externalUrl && !file && !existing?.storage_path) {
-      errBox.innerHTML = renderAlert('Masukkan link video eksternal atau upload file video.', 'error');
+      errBox.innerHTML = renderAlert(t('blockModal.videoRequired'), 'error');
       return;
     }
 
     if (blockType === 'video' && externalUrl && !parseVideoEmbed(externalUrl)) {
       errBox.innerHTML = renderAlert(
-        'URL video tidak valid. Gunakan URL http/https yang benar.',
+        t('blockModal.videoInvalidUrl'),
         'error'
       );
       return;
@@ -371,12 +375,12 @@ export function openBlockModal({
     const hintVal = document.getElementById('blk-placeholder-hint')?.value.trim() || '';
 
     if (blockType === 'pdf' && !file && !existing?.storage_path) {
-      errBox.innerHTML = renderAlert('Pilih file PDF untuk diupload.', 'error');
+      errBox.innerHTML = renderAlert(t('blockModal.pdfRequired'), 'error');
       return;
     }
 
     if (blockType === 'image' && !file && !existing?.storage_path && !hintVal) {
-      errBox.innerHTML = renderAlert('Pilih file gambar atau isi Catatan Slot.', 'error');
+      errBox.innerHTML = renderAlert(t('blockModal.imageRequired'), 'error');
       return;
     }
 
@@ -389,14 +393,14 @@ export function openBlockModal({
       !hintVal
     ) {
       errBox.innerHTML = renderAlert(
-        'Upload gambar Before/After atau isi Catatan Slot terlebih dahulu.',
+        t('blockModal.compareRequired'),
         'error'
       );
       return;
     }
 
     saveBtn.disabled = true;
-    saveBtn.textContent = file || secondaryFile ? 'Mengupload...' : 'Menyimpan...';
+    saveBtn.textContent = file || secondaryFile ? t('common.uploading') : t('common.saving');
 
     try {
       let storagePath = existing?.storage_path || null;
@@ -428,9 +432,9 @@ export function openBlockModal({
       }
       if (blockType === 'image_compare') {
         nextMeta.before_label =
-          document.getElementById('blk-before-label')?.value.trim() || 'Sebelum';
+          document.getElementById('blk-before-label')?.value.trim() || t('common.before');
         nextMeta.after_label =
-          document.getElementById('blk-after-label')?.value.trim() || 'Sesudah';
+          document.getElementById('blk-after-label')?.value.trim() || t('common.after');
       }
       if (blockType === 'image' || blockType === 'image_compare') {
         if (hintVal) nextMeta.placeholder_hint = hintVal;
@@ -455,12 +459,12 @@ export function openBlockModal({
 
       if (error) throw error;
       closeModal();
-      showToast('Materi berhasil disimpan.', 'success');
+      showToast(t('blockModal.savedToast'), 'success');
       await onSaved?.();
     } catch (err) {
-      errBox.innerHTML = renderAlert(err?.message || 'Gagal menyimpan materi.', 'error');
+      errBox.innerHTML = renderAlert(err?.message || t('blockModal.saveError'), 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Simpan Materi';
+      saveBtn.textContent = t('blockModal.saveBtn');
     }
   });
 }

@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { escapeHtml } from './utils.js';
 
 let activeKeyHandler = null;
@@ -13,7 +14,7 @@ export function closeLightbox() {
   }
 }
 
-export function openLightbox({ src, alt = 'Gambar Materi', caption = '' }) {
+export function openLightbox({ src, alt = t('lightbox.defaultAlt'), caption = '' }) {
   if (!src) return;
   closeLightbox();
 
@@ -22,11 +23,11 @@ export function openLightbox({ src, alt = 'Gambar Materi', caption = '' }) {
   backdrop.className = 'lightbox-backdrop';
   backdrop.setAttribute('role', 'dialog');
   backdrop.setAttribute('aria-modal', 'true');
-  backdrop.setAttribute('aria-label', caption || alt || 'Pratinjau Gambar');
+  backdrop.setAttribute('aria-label', caption || alt || t('lightbox.previewAria'));
 
   backdrop.innerHTML = `
     <div class="lightbox-dialog">
-      <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Tutup gambar">×</button>
+      <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="${escapeHtml(t('lightbox.closeAria'))}">×</button>
       <img class="lightbox-img" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" />
       ${caption ? `<div class="lightbox-caption">${escapeHtml(caption)}</div>` : ''}
     </div>
@@ -63,7 +64,7 @@ export function bindLightbox(rootEl = document) {
     img.addEventListener('click', () => {
       openLightbox({
         src: img.currentSrc || img.src,
-        alt: img.alt || 'Gambar Materi',
+        alt: img.alt || t('lightbox.defaultAlt'),
         caption: img.dataset.caption || img.alt || '',
       });
     });

@@ -1,4 +1,5 @@
 import { requireAuth } from '../auth.js';
+import { onLanguageChange, t } from '../i18n.js';
 import { callEdgeFunction } from '../supabase-client.js';
 import {
   closeModal,
@@ -27,7 +28,7 @@ async function loadData() {
   const container = document.getElementById('students-container');
   const alertEl = document.getElementById('page-alert');
   alertEl.innerHTML = '';
-  container.innerHTML = renderLoadingState('Memuat daftar siswa...');
+  container.innerHTML = renderLoadingState(t('teacher.students.loading'));
 
   try {
     const { supabase } = ctx;
@@ -55,7 +56,7 @@ async function loadData() {
     state.enrollments = enrollRes.data ?? [];
     renderStudentsTable();
   } catch (err) {
-    alertEl.innerHTML = renderAlert(err?.message || 'Gagal memuat daftar siswa.', 'error');
+    alertEl.innerHTML = renderAlert(err?.message || t('teacher.students.loadError'), 'error');
     container.innerHTML = '';
   }
 }
@@ -85,10 +86,10 @@ function renderStudentsTable() {
 
   if (filtered.length === 0) {
     container.innerHTML = renderEmptyState(
-      'Belum ada siswa yang sesuai',
+      t('teacher.students.emptyTitle'),
       state.students.length === 0
-        ? 'Klik tombol "+ Tambah Siswa" untuk membuat akun siswa pertama.'
-        : 'Coba ubah kata kunci pencarian atau filter status.'
+        ? t('teacher.students.emptyFirst')
+        : t('teacher.students.emptyFiltered')
     );
     return;
   }
@@ -98,11 +99,11 @@ function renderStudentsTable() {
       <table class="table">
         <thead>
           <tr>
-            <th>Username</th>
-            <th>Nama Lengkap</th>
-            <th>Status</th>
-            <th>Course Diikuti</th>
-            <th>Aksi</th>
+            <th>${escapeHtml(t('teacher.students.colUsername'))}</th>
+            <th>${escapeHtml(t('teacher.students.colFullName'))}</th>
+            <th>${escapeHtml(t('teacher.students.colStatus'))}</th>
+            <th>${escapeHtml(t('teacher.students.colEnrolled'))}</th>
+            <th>${escapeHtml(t('teacher.students.colAction'))}</th>
           </tr>
         </thead>
         <tbody>
@@ -116,29 +117,29 @@ function renderStudentsTable() {
                   <td>
                     ${
                       student.is_active
-                        ? '<span class="badge badge-success">Aktif</span>'
-                        : '<span class="badge badge-danger">Nonaktif</span>'
+                        ? `<span class="badge badge-success">${escapeHtml(t('common.active'))}</span>`
+                        : `<span class="badge badge-danger">${escapeHtml(t('common.inactive'))}</span>`
                     }
                   </td>
                   <td>
                     ${
                       enrolledCourses.length === 0
-                        ? '<span class="text-muted text-sm">Belum ada course</span>'
+                        ? `<span class="text-muted text-sm">${escapeHtml(t('teacher.students.noCourse'))}</span>`
                         : `<span class="text-sm">${enrolledCourses.map((c) => escapeHtml(c.title)).join(', ')}</span>`
                     }
                   </td>
                   <td>
                     <div class="table-actions">
-                      <button type="button" class="btn btn-secondary btn-sm" data-action="enroll" data-id="${student.id}">Atur Course</button>
-                      <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${student.id}">Edit</button>
-                      <button type="button" class="btn btn-secondary btn-sm" data-action="reset-pw" data-id="${student.id}">Reset Password</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-action="enroll" data-id="${student.id}">${escapeHtml(t('teacher.students.btnEnroll'))}</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${student.id}">${escapeHtml(t('common.edit'))}</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-action="reset-pw" data-id="${student.id}">${escapeHtml(t('teacher.students.btnResetPw'))}</button>
                       <button
                         type="button"
                         class="btn ${student.is_active ? 'btn-danger' : 'btn-secondary'} btn-sm"
                         data-action="toggle-active"
                         data-id="${student.id}"
                       >
-                        ${student.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                        ${escapeHtml(student.is_active ? t('teacher.students.btnDeactivate') : t('teacher.students.btnActivate'))}
                       </button>
                     </div>
                   </td>
@@ -167,25 +168,25 @@ function renderStudentsTable() {
 
 function openCreateStudentModal() {
   openModal({
-    title: 'Tambah Akun Siswa Baru',
+    title: t('teacher.students.createModalTitle'),
     bodyHtml: `
       <form id="create-student-form" class="form-stack">
         <div id="modal-error"></div>
         <div class="form-group">
-          <label class="form-label" for="new-student-name">Nama Lengkap Siswa</label>
-          <input class="input" type="text" id="new-student-name" placeholder="Contoh: Andi Pratama" required />
-          <span class="form-hint">Username (seperti STD20260001) dibuat otomatis oleh sistem.</span>
+          <label class="form-label" for="new-student-name">${escapeHtml(t('teacher.students.fullNameLabel'))}</label>
+          <input class="input" type="text" id="new-student-name" placeholder="${escapeHtml(t('teacher.students.fullNamePlaceholder'))}" required />
+          <span class="form-hint">${escapeHtml(t('teacher.students.usernameHint'))}</span>
         </div>
         <div class="form-group">
-          <label class="form-label" for="new-student-password">Password Awal</label>
+          <label class="form-label" for="new-student-password">${escapeHtml(t('teacher.students.initialPwLabel'))}</label>
           <div class="password-field">
-            <input class="input" type="password" id="new-student-password" placeholder="Minimal 6 karakter" required />
-            <button type="button" class="password-toggle-btn" data-toggle-password="new-student-password" aria-label="Tampilkan password"></button>
+            <input class="input" type="password" id="new-student-password" placeholder="${escapeHtml(t('student.account.newPlaceholder'))}" required />
+            <button type="button" class="password-toggle-btn" data-toggle-password="new-student-password" aria-label="${escapeHtml(t('common.showPassword'))}"></button>
           </div>
         </div>
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-student-btn">Buat Akun</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-student-btn">${escapeHtml(t('teacher.students.createBtn'))}</button>
         </div>
       </form>
     `,
@@ -203,16 +204,16 @@ function openCreateStudentModal() {
 
     errBox.innerHTML = '';
     if (fullName.length < 2) {
-      errBox.innerHTML = renderAlert('Nama lengkap minimal 2 karakter.', 'error');
+      errBox.innerHTML = renderAlert(t('teacher.students.nameMinError'), 'error');
       return;
     }
     if (password.length < 6) {
-      errBox.innerHTML = renderAlert('Password awal minimal 6 karakter.', 'error');
+      errBox.innerHTML = renderAlert(t('teacher.students.initialPwMinError'), 'error');
       return;
     }
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Menyimpan...';
+    saveBtn.textContent = t('common.saving');
 
     try {
       const result = await callEdgeFunction('admin-users', {
@@ -223,42 +224,42 @@ function openCreateStudentModal() {
 
       closeModal();
       openModal({
-        title: 'Akun Siswa Berhasil Dibuat',
+        title: t('teacher.students.createdTitle'),
         bodyHtml: `
           <div class="alert alert-success" style="margin-bottom: 1rem;">
             <div>
-              Catat username berikut untuk diberikan ke siswa:<br />
-              <strong>Username:</strong> <code style="font-size: 1rem;">${escapeHtml(result.student.username)}</code><br />
-              <strong>Nama:</strong> ${escapeHtml(result.student.full_name)}
+              ${escapeHtml(t('teacher.students.createdNote'))}<br />
+              <strong>${escapeHtml(t('teacher.students.colUsername'))}:</strong> <code style="font-size: 1rem;">${escapeHtml(result.student.username)}</code><br />
+              <strong>${escapeHtml(t('teacher.students.createdName'))}</strong> ${escapeHtml(result.student.full_name)}
             </div>
           </div>
-          <p class="text-sm text-secondary">Siswa dapat login menggunakan username tersebut dan mengganti password setelah masuk.</p>
+          <p class="text-sm text-secondary">${escapeHtml(t('teacher.students.createdLoginHint'))}</p>
         `,
-        footerHtml: `<button type="button" class="btn btn-primary" id="done-created-btn">Selesai</button>`,
+        footerHtml: `<button type="button" class="btn btn-primary" id="done-created-btn">${escapeHtml(t('common.done'))}</button>`,
       });
       document.getElementById('done-created-btn')?.addEventListener('click', closeModal);
       await loadData();
     } catch (err) {
       errBox.innerHTML = renderAlert(err.message, 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Buat Akun';
+      saveBtn.textContent = t('teacher.students.createBtn');
     }
   });
 }
 
 function openEditStudentModal(student) {
   openModal({
-    title: `Edit Siswa (${student.username})`,
+    title: t('teacher.students.editTitle', { username: student.username }),
     bodyHtml: `
       <form id="edit-student-form" class="form-stack">
         <div id="modal-error"></div>
         <div class="form-group">
-          <label class="form-label" for="edit-student-name">Nama Lengkap</label>
+          <label class="form-label" for="edit-student-name">${escapeHtml(t('teacher.students.colFullName'))}</label>
           <input class="input" type="text" id="edit-student-name" value="${escapeHtml(student.full_name)}" required />
         </div>
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-edit-btn">Simpan</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-edit-btn">${escapeHtml(t('common.save'))}</button>
         </div>
       </form>
     `,
@@ -272,12 +273,12 @@ function openEditStudentModal(student) {
     const fullName = document.getElementById('edit-student-name').value.trim();
 
     if (fullName.length < 2) {
-      errBox.innerHTML = renderAlert('Nama lengkap minimal 2 karakter.', 'error');
+      errBox.innerHTML = renderAlert(t('teacher.students.nameMinError'), 'error');
       return;
     }
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Menyimpan...';
+    saveBtn.textContent = t('common.saving');
 
     try {
       await callEdgeFunction('admin-users', {
@@ -286,33 +287,33 @@ function openEditStudentModal(student) {
         full_name: fullName,
       });
       closeModal();
-      showToast('Data siswa berhasil diperbarui.', 'success');
+      showToast(t('teacher.students.updatedToast'), 'success');
       await loadData();
     } catch (err) {
       errBox.innerHTML = renderAlert(err.message, 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Simpan';
+      saveBtn.textContent = t('common.save');
     }
   });
 }
 
 function openResetPasswordModal(student) {
   openModal({
-    title: `Reset Password (${student.username})`,
+    title: t('teacher.students.resetPwTitle', { username: student.username }),
     bodyHtml: `
       <form id="reset-pw-form" class="form-stack">
         <div id="modal-error"></div>
-        <p class="text-sm text-secondary">Atur password baru untuk <strong>${escapeHtml(student.full_name)}</strong>.</p>
+        <p class="text-sm text-secondary">${t('teacher.students.resetPwDesc', { name: escapeHtml(student.full_name) })}</p>
         <div class="form-group">
-          <label class="form-label" for="reset-new-pw">Password Baru</label>
+          <label class="form-label" for="reset-new-pw">${escapeHtml(t('student.account.newLabel'))}</label>
           <div class="password-field">
-            <input class="input" type="password" id="reset-new-pw" placeholder="Minimal 6 karakter" required />
-            <button type="button" class="password-toggle-btn" data-toggle-password="reset-new-pw" aria-label="Tampilkan password"></button>
+            <input class="input" type="password" id="reset-new-pw" placeholder="${escapeHtml(t('student.account.newPlaceholder'))}" required />
+            <button type="button" class="password-toggle-btn" data-toggle-password="reset-new-pw" aria-label="${escapeHtml(t('common.showPassword'))}"></button>
           </div>
         </div>
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-pw-btn">Simpan Password</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-pw-btn">${escapeHtml(t('teacher.students.savePwBtn'))}</button>
         </div>
       </form>
     `,
@@ -326,12 +327,12 @@ function openResetPasswordModal(student) {
     const newPassword = document.getElementById('reset-new-pw').value;
 
     if (newPassword.length < 6) {
-      errBox.innerHTML = renderAlert('Password baru minimal 6 karakter.', 'error');
+      errBox.innerHTML = renderAlert(t('auth.passwordMinLength'), 'error');
       return;
     }
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Memproses...';
+    saveBtn.textContent = t('common.processing');
 
     try {
       await callEdgeFunction('admin-users', {
@@ -340,11 +341,11 @@ function openResetPasswordModal(student) {
         new_password: newPassword,
       });
       closeModal();
-      showToast(`Password untuk ${student.username} berhasil direset.`, 'success');
+      showToast(t('teacher.students.resetPwToast', { username: student.username }), 'success');
     } catch (err) {
       errBox.innerHTML = renderAlert(err.message, 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Simpan Password';
+      saveBtn.textContent = t('teacher.students.savePwBtn');
     }
   });
 }
@@ -352,21 +353,27 @@ function openResetPasswordModal(student) {
 function openToggleActiveModal(student) {
   const nextActive = !student.is_active;
   openModal({
-    title: nextActive ? 'Aktifkan Akun Siswa' : 'Nonaktifkan Akun Siswa',
+    title: nextActive ? t('teacher.students.activateTitle') : t('teacher.students.deactivateTitle'),
     bodyHtml: `
       <div id="modal-error" style="margin-bottom: 0.75rem;"></div>
       <p>
         ${
           nextActive
-            ? `Aktifkan kembali akun <strong>${escapeHtml(student.full_name)}</strong> (${escapeHtml(student.username)})?`
-            : `Nonaktifkan akun <strong>${escapeHtml(student.full_name)}</strong> (${escapeHtml(student.username)})? Siswa tidak akan dapat login selama dinonaktifkan.`
+            ? t('teacher.students.activateConfirm', {
+                name: escapeHtml(student.full_name),
+                username: escapeHtml(student.username),
+              })
+            : t('teacher.students.deactivateConfirm', {
+                name: escapeHtml(student.full_name),
+                username: escapeHtml(student.username),
+              })
         }
       </p>
     `,
     footerHtml: `
-      <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
+      <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
       <button type="button" class="btn ${nextActive ? 'btn-primary' : 'btn-danger'}" id="confirm-toggle-btn">
-        ${nextActive ? 'Aktifkan' : 'Nonaktifkan'}
+        ${escapeHtml(nextActive ? t('teacher.students.btnActivate') : t('teacher.students.btnDeactivate'))}
       </button>
     `,
   });
@@ -376,7 +383,7 @@ function openToggleActiveModal(student) {
     const btn = document.getElementById('confirm-toggle-btn');
     const errBox = document.getElementById('modal-error');
     btn.disabled = true;
-    btn.textContent = 'Memproses...';
+    btn.textContent = t('common.processing');
 
     try {
       await callEdgeFunction('admin-users', {
@@ -385,12 +392,18 @@ function openToggleActiveModal(student) {
         is_active: nextActive,
       });
       closeModal();
-      showToast(`Akun ${student.username} ${nextActive ? 'diaktifkan' : 'dinonaktifkan'}.`, 'success');
+      showToast(
+        t('teacher.students.statusChangedToast', {
+          username: student.username,
+          status: nextActive ? t('teacher.students.statusActivated') : t('teacher.students.statusDeactivated'),
+        }),
+        'success'
+      );
       await loadData();
     } catch (err) {
       errBox.innerHTML = renderAlert(err.message, 'error');
       btn.disabled = false;
-      btn.textContent = nextActive ? 'Aktifkan' : 'Nonaktifkan';
+      btn.textContent = nextActive ? t('teacher.students.btnActivate') : t('teacher.students.btnDeactivate');
     }
   });
 }
@@ -401,14 +414,14 @@ function openEnrollmentModal(student) {
   );
 
   openModal({
-    title: `Atur Course — ${student.full_name}`,
+    title: t('teacher.students.enrollTitle', { name: student.full_name }),
     bodyHtml:
       state.courses.length === 0
-        ? '<p class="text-secondary">Belum ada course yang dibuat. Buat course terlebih dahulu di menu Course & Materi.</p>'
+        ? `<p class="text-secondary">${escapeHtml(t('teacher.students.noCoursesAvailable'))}</p>`
         : `
       <form id="enroll-form" class="form-stack">
         <div id="modal-error"></div>
-        <p class="text-sm text-secondary">Pilih course yang dapat diakses oleh <strong>${escapeHtml(student.username)}</strong>:</p>
+        <p class="text-sm text-secondary">${t('teacher.students.enrollHint', { username: escapeHtml(student.username) })}</p>
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
           ${state.courses
             .map(
@@ -417,7 +430,7 @@ function openEnrollmentModal(student) {
                 <input type="checkbox" name="courseIds" value="${c.id}" ${currentIds.has(c.id) ? 'checked' : ''} />
                 <span>
                   <strong>${escapeHtml(c.title)}</strong>
-                  ${c.is_published ? '' : '<span class="badge badge-neutral" style="margin-left: 0.35rem;">Draft</span>'}
+                  ${c.is_published ? '' : `<span class="badge badge-neutral" style="margin-left: 0.35rem;">${escapeHtml(t('common.draft'))}</span>`}
                 </span>
               </label>
             `
@@ -425,8 +438,8 @@ function openEnrollmentModal(student) {
             .join('')}
         </div>
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-enroll-btn">Simpan Akses</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-enroll-btn">${escapeHtml(t('teacher.students.saveAccessBtn'))}</button>
         </div>
       </form>
     `,
@@ -448,7 +461,7 @@ function openEnrollmentModal(student) {
     const toDelete = [...currentIds].filter((id) => !checkedIds.has(id));
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Menyimpan...';
+    saveBtn.textContent = t('common.saving');
 
     try {
       const { supabase } = ctx;
@@ -465,12 +478,12 @@ function openEnrollmentModal(student) {
         if (error) throw error;
       }
       closeModal();
-      showToast('Akses course siswa berhasil disimpan.', 'success');
+      showToast(t('teacher.students.enrollSavedToast'), 'success');
       await loadData();
     } catch (err) {
-      errBox.innerHTML = renderAlert(err?.message || 'Gagal menyimpan enrollment.', 'error');
+      errBox.innerHTML = renderAlert(err?.message || t('teacher.students.enrollSaveError'), 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Simpan Akses';
+      saveBtn.textContent = t('teacher.students.saveAccessBtn');
     }
   });
 }
@@ -490,12 +503,24 @@ async function init() {
   const alertEl = document.getElementById('page-alert');
   const container = document.getElementById('students-container');
 
+  onLanguageChange(() => {
+    if (ctx.notConfigured) {
+      renderConfigWarningBanner(alertEl);
+      container.innerHTML = renderEmptyState(
+        t('common.configRequiredTitle'),
+        t('teacher.students.configDesc')
+      );
+      return;
+    }
+    renderStudentsTable();
+  });
+
   if (ctx.notConfigured) {
     renderConfigWarningBanner(alertEl);
     addBtn.disabled = true;
     container.innerHTML = renderEmptyState(
-      'Menunggu Konfigurasi Supabase',
-      'Isi assets/js/config.js terlebih dahulu untuk mengelola akun siswa.'
+      t('common.configRequiredTitle'),
+      t('teacher.students.configDesc')
     );
     return;
   }

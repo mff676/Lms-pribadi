@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { CONFIG, isSupabaseConfigured } from './config.js';
+import { t } from './i18n.js';
 
 let supabaseInstance = null;
 
@@ -22,7 +23,7 @@ export function getSupabaseClient() {
 export async function callEdgeFunction(functionName, payload) {
   const supabase = getSupabaseClient();
   if (!supabase) {
-    throw new Error('Supabase belum dikonfigurasi pada assets/js/config.js.');
+    throw new Error(t('auth.notConfiguredFile'));
   }
 
   const {
@@ -30,7 +31,7 @@ export async function callEdgeFunction(functionName, payload) {
   } = await supabase.auth.getSession();
 
   if (!session?.access_token) {
-    throw new Error('Sesi login tidak ditemukan. Silakan login ulang.');
+    throw new Error(t('auth.sessionMissing'));
   }
 
   const endpoint = `${CONFIG.SUPABASE_URL.replace(/\/$/, '')}/functions/v1/${functionName}`;
@@ -52,7 +53,7 @@ export async function callEdgeFunction(functionName, payload) {
   }
 
   if (!response.ok) {
-    throw new Error(data?.error || `Permintaan ke server gagal (${response.status}).`);
+    throw new Error(data?.error || t('auth.requestFailed', { status: response.status }));
   }
 
   return data;
@@ -67,7 +68,7 @@ export async function createSignedMaterialUrl(storagePath, expiresInSeconds = 36
     .createSignedUrl(storagePath, expiresInSeconds);
 
   if (error) {
-    throw new Error(error.message || 'Gagal membuka file materi.');
+    throw new Error(error.message || t('auth.materialLoadError'));
   }
   return data?.signedUrl || null;
 }

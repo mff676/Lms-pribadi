@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-i18n-title="student.account.pageTitle">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -23,8 +23,8 @@
         <div class="page-container" style="max-width: 640px;">
           <div class="page-header">
             <div>
-              <h1>Pengaturan Akun</h1>
-              <p class="page-subtitle">Perbarui password akun Anda secara berkala agar tetap aman.</p>
+              <h1 data-i18n="student.account.heading">Pengaturan Akun</h1>
+              <p class="page-subtitle" data-i18n="student.account.subtitle">Perbarui password akun Anda secara berkala agar tetap aman.</p>
             </div>
           </div>
 
@@ -33,35 +33,35 @@
           <div class="card" style="margin-bottom: 1.25rem;" id="account-info-card"></div>
 
           <div class="card">
-            <h2 style="margin-bottom: 1rem;">Ganti Password</h2>
+            <h2 style="margin-bottom: 1rem;" data-i18n="student.account.cardTitle">Ganti Password</h2>
             <div id="password-alert" style="margin-bottom: 1rem;"></div>
             <form id="change-password-form" class="form-stack">
               <div class="form-group">
-                <label class="form-label" for="current-password">Password Saat Ini</label>
+                <label class="form-label" for="current-password" data-i18n="student.account.currentLabel">Password Saat Ini</label>
                 <div class="password-field">
                   <input class="input" type="password" id="current-password" required />
-                  <button type="button" class="password-toggle-btn" data-toggle-password="current-password" aria-label="Tampilkan password"></button>
+                  <button type="button" class="password-toggle-btn" data-toggle-password="current-password" aria-label="Tampilkan password" data-i18n-aria="common.showPassword"></button>
                 </div>
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="new-password">Password Baru</label>
+                <label class="form-label" for="new-password" data-i18n="student.account.newLabel">Password Baru</label>
                 <div class="password-field">
-                  <input class="input" type="password" id="new-password" placeholder="Minimal 6 karakter" required />
-                  <button type="button" class="password-toggle-btn" data-toggle-password="new-password" aria-label="Tampilkan password"></button>
+                  <input class="input" type="password" id="new-password" placeholder="Minimal 6 karakter" data-i18n-placeholder="student.account.newPlaceholder" required />
+                  <button type="button" class="password-toggle-btn" data-toggle-password="new-password" aria-label="Tampilkan password" data-i18n-aria="common.showPassword"></button>
                 </div>
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="confirm-password">Konfirmasi Password Baru</label>
+                <label class="form-label" for="confirm-password" data-i18n="student.account.confirmLabel">Konfirmasi Password Baru</label>
                 <div class="password-field">
-                  <input class="input" type="password" id="confirm-password" placeholder="Ulangi password baru" required />
-                  <button type="button" class="password-toggle-btn" data-toggle-password="confirm-password" aria-label="Tampilkan password"></button>
+                  <input class="input" type="password" id="confirm-password" placeholder="Ulangi password baru" data-i18n-placeholder="student.account.confirmPlaceholder" required />
+                  <button type="button" class="password-toggle-btn" data-toggle-password="confirm-password" aria-label="Tampilkan password" data-i18n-aria="common.showPassword"></button>
                 </div>
               </div>
 
               <div>
-                <button type="submit" class="btn btn-primary" id="save-password-btn">Simpan Password Baru</button>
+                <button type="submit" class="btn btn-primary" id="save-password-btn" data-i18n="student.account.saveBtn">Simpan Password Baru</button>
               </div>
             </form>
           </div>

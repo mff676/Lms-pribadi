@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-i18n-title="teacher.students.pageTitle">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -23,10 +23,10 @@
         <div class="page-container">
           <div class="page-header">
             <div>
-              <h1>Manajemen Siswa</h1>
-              <p class="page-subtitle">Buat akun siswa baru, atur course yang diikuti, atau reset password.</p>
+              <h1 data-i18n="teacher.students.heading">Manajemen Siswa</h1>
+              <p class="page-subtitle" data-i18n="teacher.students.subtitle">Buat akun siswa baru, atur course yang diikuti, atau reset password.</p>
             </div>
-            <button type="button" class="btn btn-primary" id="add-student-btn">+ Tambah Siswa</button>
+            <button type="button" class="btn btn-primary" id="add-student-btn" data-i18n="teacher.students.addBtn">+ Tambah Siswa</button>
           </div>
 
           <div id="page-alert" style="margin-bottom: 1rem;"></div>
@@ -39,11 +39,12 @@
                 class="input"
                 style="max-width: 320px;"
                 placeholder="Cari username atau nama siswa..."
+                data-i18n-placeholder="teacher.students.searchPlaceholder"
               />
               <select id="student-status-filter" class="select" style="max-width: 170px;">
-                <option value="all">Semua Status</option>
-                <option value="active">Aktif</option>
-                <option value="inactive">Nonaktif</option>
+                <option value="all" data-i18n="teacher.students.filterAll">Semua Status</option>
+                <option value="active" data-i18n="common.active">Aktif</option>
+                <option value="inactive" data-i18n="common.inactive">Nonaktif</option>
               </select>
             </div>
           </div>

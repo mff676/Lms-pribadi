@@ -1,4 +1,5 @@
 import { CONFIG, isSupabaseConfigured } from './config.js';
+import { t } from './i18n.js';
 import { getSupabaseClient } from './supabase-client.js';
 import { toInternalEmail, isValidUsername } from './utils.js';
 
@@ -23,19 +24,19 @@ export async function fetchCurrentProfile(supabase, userId) {
     .maybeSingle();
 
   if (error) {
-    throw new Error('Gagal memuat profil pengguna.');
+    throw new Error(t('auth.profileLoadError'));
   }
   return data;
 }
 
 export async function loginWithUsername(username, password) {
   if (!isSupabaseConfigured()) {
-    throw new Error('Supabase belum dikonfigurasi. Isi URL dan Anon Key di assets/js/config.js.');
+    throw new Error(t('auth.notConfigured'));
   }
 
   const cleanUsername = String(username ?? '').trim();
   if (!isValidUsername(cleanUsername) || !password) {
-    throw new Error('Username atau password salah.');
+    throw new Error(t('auth.invalidCredentials'));
   }
 
   const supabase = getSupabaseClient();
@@ -47,13 +48,13 @@ export async function loginWithUsername(username, password) {
   });
 
   if (error || !data?.user) {
-    throw new Error('Username atau password salah.');
+    throw new Error(t('auth.invalidCredentials'));
   }
 
   const profile = await fetchCurrentProfile(supabase, data.user.id);
   if (!profile || !profile.is_active) {
     await supabase.auth.signOut();
-    throw new Error('Akun tidak aktif atau tidak dapat digunakan. Hubungi teacher Anda.');
+    throw new Error(t('auth.inactiveAccount'));
   }
 
   return { session: data.session, profile };
@@ -133,11 +134,11 @@ export async function redirectIfAuthenticated(basePath = '.') {
 export async function changeOwnPassword(username, currentPassword, newPassword) {
   const supabase = getSupabaseClient();
   if (!supabase) {
-    throw new Error('Supabase belum dikonfigurasi.');
+    throw new Error(t('auth.notConfiguredShort'));
   }
 
   if (String(newPassword ?? '').length < 6) {
-    throw new Error('Password baru minimal 6 karakter.');
+    throw new Error(t('auth.passwordMinLength'));
   }
 
   const internalEmail = toInternalEmail(username, CONFIG.INTERNAL_EMAIL_DOMAIN);
@@ -147,7 +148,7 @@ export async function changeOwnPassword(username, currentPassword, newPassword) 
   });
 
   if (verifyErr) {
-    throw new Error('Password saat ini tidak sesuai.');
+    throw new Error(t('auth.currentPasswordWrong'));
   }
 
   const { error: updateErr } = await supabase.auth.updateUser({
@@ -155,7 +156,7 @@ export async function changeOwnPassword(username, currentPassword, newPassword) 
   });
 
   if (updateErr) {
-    throw new Error(updateErr.message || 'Gagal mengganti password.');
+    throw new Error(updateErr.message || t('auth.changePasswordError'));
   }
 
   return true;

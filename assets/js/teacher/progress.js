@@ -1,4 +1,5 @@
 import { requireAuth } from '../auth.js';
+import { onLanguageChange, t } from '../i18n.js';
 import {
   closeModal,
   openModal,
@@ -29,7 +30,7 @@ async function loadData() {
   const container = document.getElementById('progress-container');
   const alertEl = document.getElementById('page-alert');
   alertEl.innerHTML = '';
-  container.innerHTML = renderLoadingState('Memuat data progres siswa...');
+  container.innerHTML = renderLoadingState(t('teacher.progress.loading'));
 
   try {
     const { supabase } = ctx;
@@ -68,7 +69,7 @@ async function loadData() {
     populateFilters();
     renderProgressTable();
   } catch (err) {
-    alertEl.innerHTML = renderAlert(err?.message || 'Gagal memuat progres siswa.', 'error');
+    alertEl.innerHTML = renderAlert(err?.message || t('teacher.progress.loadError'), 'error');
     container.innerHTML = '';
   }
 }
@@ -78,15 +79,17 @@ function populateFilters() {
   const studentSelect = document.getElementById('filter-student');
 
   courseSelect.innerHTML = `
-    <option value="all">Semua Course</option>
+    <option value="all">${escapeHtml(t('teacher.progress.allCourses'))}</option>
     ${state.courses.map((c) => `<option value="${c.id}">${escapeHtml(c.title)}</option>`).join('')}
   `;
+  courseSelect.value = state.filterCourse;
   studentSelect.innerHTML = `
-    <option value="all">Semua Siswa</option>
+    <option value="all">${escapeHtml(t('teacher.progress.allStudents'))}</option>
     ${state.students
       .map((s) => `<option value="${s.id}">${escapeHtml(s.username)} — ${escapeHtml(s.full_name)}</option>`)
       .join('')}
   `;
+  studentSelect.value = state.filterStudent;
 }
 
 function getCourseQuizzes(courseId) {
@@ -117,8 +120,8 @@ function renderProgressTable() {
 
   if (rows.length === 0) {
     container.innerHTML = renderEmptyState(
-      'Belum ada data progres',
-      'Pastikan siswa sudah didaftarkan ke course untuk melihat progres belajarnya.'
+      t('teacher.progress.emptyTitle'),
+      t('teacher.progress.emptyDesc')
     );
     return;
   }
@@ -128,11 +131,11 @@ function renderProgressTable() {
       <table class="table">
         <thead>
           <tr>
-            <th>Siswa</th>
-            <th>Course</th>
-            <th>Kuis Lulus</th>
-            <th>Progres</th>
-            <th>Aksi</th>
+            <th>${escapeHtml(t('teacher.progress.colStudent'))}</th>
+            <th>${escapeHtml(t('teacher.progress.colCourse'))}</th>
+            <th>${escapeHtml(t('teacher.progress.colPassedQuizzes'))}</th>
+            <th>${escapeHtml(t('teacher.progress.colProgress'))}</th>
+            <th>${escapeHtml(t('teacher.progress.colAction'))}</th>
           </tr>
         </thead>
         <tbody>
@@ -145,7 +148,7 @@ function renderProgressTable() {
                 <div class="text-xs text-muted font-mono">${escapeHtml(row.student.username)}</div>
               </td>
               <td>${escapeHtml(row.course.title)}</td>
-              <td>${row.progress.passedQuizzes} / ${row.progress.totalQuizzes} kuis</td>
+              <td>${escapeHtml(t('teacher.progress.quizCount', { passed: row.progress.passedQuizzes, total: row.progress.totalQuizzes }))}</td>
               <td style="min-width: 170px;">
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
                   <div class="progress-track" style="flex: 1;">
@@ -155,7 +158,7 @@ function renderProgressTable() {
                 </div>
               </td>
               <td>
-                <button type="button" class="btn btn-secondary btn-sm" data-detail-idx="${index}">Detail Kuis</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-detail-idx="${index}">${escapeHtml(t('teacher.progress.detailBtn'))}</button>
               </td>
             </tr>
           `
@@ -175,29 +178,34 @@ function renderProgressTable() {
 }
 
 function openProgressDetailModal({ student, course, quizzes, progress }) {
-  const topicMap = new Map(state.topics.map((t) => [t.id, t]));
+  const topicMap = new Map(state.topics.map((tItem) => [tItem.id, tItem]));
   const studentAttempts = state.attempts.filter((a) => a.student_id === student.id);
 
   openModal({
-    title: `Detail Progres — ${student.full_name}`,
+    title: t('teacher.progress.detailTitle', { name: student.full_name }),
     size: 'lg',
     bodyHtml: `
       <p class="text-sm text-secondary" style="margin-bottom: 1rem;">
-        Course: <strong>${escapeHtml(course.title)}</strong> • Progres: <strong>${progress.percentage}%</strong> (${progress.passedQuizzes}/${progress.totalQuizzes} kuis lulus)
+        ${t('teacher.progress.detailSummary', {
+          course: escapeHtml(course.title),
+          pct: progress.percentage,
+          passed: progress.passedQuizzes,
+          total: progress.totalQuizzes,
+        })}
       </p>
       ${
         quizzes.length === 0
-          ? '<p class="text-muted">Belum ada kuis aktif di course ini.</p>'
+          ? `<p class="text-muted">${escapeHtml(t('teacher.progress.noActiveQuizzes'))}</p>`
           : `
         <div class="table-wrap">
           <table class="table">
             <thead>
               <tr>
-                <th>Topic & Kuis</th>
-                <th>KKM</th>
-                <th>Nilai Tertinggi</th>
-                <th>Percobaan</th>
-                <th>Status</th>
+                <th>${escapeHtml(t('teacher.progress.colTopicQuiz'))}</th>
+                <th>${escapeHtml(t('teacher.progress.colPassing'))}</th>
+                <th>${escapeHtml(t('teacher.progress.colBestScore'))}</th>
+                <th>${escapeHtml(t('teacher.progress.colAttempts'))}</th>
+                <th>${escapeHtml(t('teacher.progress.colStatus'))}</th>
               </tr>
             </thead>
             <tbody>
@@ -221,10 +229,10 @@ function openProgressDetailModal({ student, course, quizzes, progress }) {
                       <td>
                         ${
                           detail.attemptsCount === 0
-                            ? '<span class="badge badge-neutral">Belum dikerjakan</span>'
+                            ? `<span class="badge badge-neutral">${escapeHtml(t('teacher.progress.notAttempted'))}</span>`
                             : detail.passed
-                              ? '<span class="badge badge-success">Lulus</span>'
-                              : '<span class="badge badge-warning">Belum Lulus</span>'
+                              ? `<span class="badge badge-success">${escapeHtml(t('common.passed'))}</span>`
+                              : `<span class="badge badge-warning">${escapeHtml(t('common.notPassed'))}</span>`
                         }
                       </td>
                     </tr>
@@ -237,7 +245,7 @@ function openProgressDetailModal({ student, course, quizzes, progress }) {
       `
       }
     `,
-    footerHtml: `<button type="button" class="btn btn-primary" id="close-detail-btn">Tutup</button>`,
+    footerHtml: `<button type="button" class="btn btn-primary" id="close-detail-btn">${escapeHtml(t('common.close'))}</button>`,
   });
 
   document.getElementById('close-detail-btn')?.addEventListener('click', closeModal);
@@ -257,11 +265,24 @@ async function init() {
   const alertEl = document.getElementById('page-alert');
   const container = document.getElementById('progress-container');
 
+  onLanguageChange(() => {
+    if (ctx.notConfigured) {
+      renderConfigWarningBanner(alertEl);
+      container.innerHTML = renderEmptyState(
+        t('common.configRequiredTitle'),
+        t('teacher.progress.configDesc')
+      );
+      return;
+    }
+    populateFilters();
+    renderProgressTable();
+  });
+
   if (ctx.notConfigured) {
     renderConfigWarningBanner(alertEl);
     container.innerHTML = renderEmptyState(
-      'Menunggu Konfigurasi Supabase',
-      'Isi assets/js/config.js terlebih dahulu untuk melihat progres belajar siswa.'
+      t('common.configRequiredTitle'),
+      t('teacher.progress.configDesc')
     );
     return;
   }

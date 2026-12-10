@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import {
   closeModal,
   openModal,
@@ -13,10 +14,10 @@ import { escapeHtml } from '../utils.js';
  */
 export async function openQuizBuilderModal(supabase, quiz, onChanged) {
   openModal({
-    title: `Kelola Soal — ${quiz.title}`,
+    title: t('quizBuilder.modalTitle', { title: quiz.title }),
     size: 'lg',
-    bodyHtml: `<div id="quiz-builder-root">${renderLoadingState('Memuat daftar soal...')}</div>`,
-    footerHtml: `<button type="button" class="btn btn-secondary" id="qb-close-btn">Tutup</button>`,
+    bodyHtml: `<div id="quiz-builder-root">${renderLoadingState(t('quizBuilder.loading'))}</div>`,
+    footerHtml: `<button type="button" class="btn btn-secondary" id="qb-close-btn">${escapeHtml(t('common.close'))}</button>`,
   });
 
   document.getElementById('qb-close-btn')?.addEventListener('click', () => {
@@ -79,15 +80,15 @@ async function renderQuestionsList(supabase, quiz) {
     root.innerHTML = `
       <div class="toolbar">
         <div class="text-sm text-secondary">
-          Total soal: <strong>${questions.length}</strong> • Nilai minimal lulus: <strong>${quiz.passing_score}</strong>
+          ${t('quizBuilder.summary', { count: questions.length, passing: quiz.passing_score })}
         </div>
-        <button type="button" class="btn btn-primary btn-sm" id="qb-add-question-btn">+ Tambah Soal</button>
+        <button type="button" class="btn btn-primary btn-sm" id="qb-add-question-btn">${escapeHtml(t('quizBuilder.addBtn'))}</button>
       </div>
       <div id="qb-form-area"></div>
       <div id="qb-list-area">
         ${
           questions.length === 0
-            ? renderEmptyState('Belum ada soal', 'Klik "+ Tambah Soal" untuk membuat pertanyaan pilihan ganda pertama.')
+            ? renderEmptyState(t('quizBuilder.emptyTitle'), t('quizBuilder.emptyDesc'))
             : questions
                 .map((q, idx) => {
                   const correctId = q.answerKey?.correct_option_id;
@@ -95,12 +96,12 @@ async function renderQuestionsList(supabase, quiz) {
                     <div class="quiz-question-card">
                       <div style="display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start;">
                         <div>
-                          <div class="text-xs text-muted">Soal ${idx + 1}</div>
+                          <div class="text-xs text-muted">${escapeHtml(t('quizBuilder.questionLabel', { num: idx + 1 }))}</div>
                           <div style="font-weight: 600; margin-top: 0.2rem;">${escapeHtml(q.question_text)}</div>
                         </div>
                         <div class="inline-actions">
-                          <button type="button" class="btn btn-secondary btn-sm" data-qb-edit="${q.id}">Edit</button>
-                          <button type="button" class="btn btn-danger btn-sm" data-qb-del="${q.id}">Hapus</button>
+                          <button type="button" class="btn btn-secondary btn-sm" data-qb-edit="${q.id}">${escapeHtml(t('common.edit'))}</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-qb-del="${q.id}">${escapeHtml(t('common.delete'))}</button>
                         </div>
                       </div>
                       <div style="margin-top: 0.625rem; display: flex; flex-direction: column; gap: 0.25rem;">
@@ -111,7 +112,7 @@ async function renderQuestionsList(supabase, quiz) {
                               <div class="text-sm" style="padding: 0.25rem 0.5rem; border-radius: 4px; ${
                                 isCorrect ? 'background: var(--color-success-bg); color: var(--color-success); font-weight: 600;' : ''
                               }">
-                                ${escapeHtml(opt.option_label)}. ${escapeHtml(opt.option_text)} ${isCorrect ? '(Kunci)' : ''}
+                                ${escapeHtml(opt.option_label)}. ${escapeHtml(opt.option_text)} ${isCorrect ? escapeHtml(t('quizBuilder.keyBadge')) : ''}
                               </div>
                             `;
                           })
@@ -119,7 +120,7 @@ async function renderQuestionsList(supabase, quiz) {
                       </div>
                       ${
                         q.answerKey?.explanation
-                          ? `<div class="explanation-box"><strong>Pembahasan:</strong> ${escapeHtml(q.answerKey.explanation)}</div>`
+                          ? `<div class="explanation-box"><strong>${escapeHtml(t('quizBuilder.explanationLabel'))}</strong> ${escapeHtml(q.answerKey.explanation)}</div>`
                           : ''
                       }
                     </div>
@@ -143,18 +144,18 @@ async function renderQuestionsList(supabase, quiz) {
 
     root.querySelectorAll('[data-qb-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (!window.confirm('Hapus soal ini?')) return;
+        if (!window.confirm(t('quizBuilder.confirmDelete'))) return;
         const { error } = await supabase.from('quiz_questions').delete().eq('id', btn.dataset.qbDel);
         if (error) {
-          showToast(error.message || 'Gagal menghapus soal.', 'error');
+          showToast(error.message || t('quizBuilder.deleteError'), 'error');
           return;
         }
-        showToast('Soal dihapus.', 'success');
+        showToast(t('quizBuilder.deletedToast'), 'success');
         await renderQuestionsList(supabase, quiz);
       });
     });
   } catch (err) {
-    root.innerHTML = renderAlert(err?.message || 'Gagal memuat soal kuis.', 'error');
+    root.innerHTML = renderAlert(err?.message || t('quizBuilder.loadError'), 'error');
   }
 }
 
@@ -173,13 +174,13 @@ function renderQuestionForm(supabase, quiz, existingQuestion, orderIndex) {
   formArea.innerHTML = `
     <form id="qb-question-form" class="card" style="margin-bottom: 1rem; background: var(--bg-subtle);">
       <div class="card-header" style="margin-bottom: 0.75rem;">
-        <h3>${existingQuestion ? 'Edit Soal' : 'Tambah Soal Baru'}</h3>
+        <h3>${escapeHtml(existingQuestion ? t('quizBuilder.editQuestionTitle') : t('quizBuilder.addQuestionTitle'))}</h3>
       </div>
       <div id="qb-form-error" style="margin-bottom: 0.75rem;"></div>
       <div class="form-stack">
         <div class="form-group">
-          <label class="form-label" for="qb-q-text">Pertanyaan</label>
-          <textarea class="textarea" id="qb-q-text" style="min-height: 80px;" placeholder="Tulis pertanyaan pilihan ganda..." required>${escapeHtml(existingQuestion?.question_text || '')}</textarea>
+          <label class="form-label" for="qb-q-text">${escapeHtml(t('quizBuilder.questionInputLabel'))}</label>
+          <textarea class="textarea" id="qb-q-text" style="min-height: 80px;" placeholder="${escapeHtml(t('quizBuilder.questionPlaceholder'))}" required>${escapeHtml(existingQuestion?.question_text || '')}</textarea>
         </div>
         <div class="form-row">
           ${labels
@@ -187,8 +188,8 @@ function renderQuestionForm(supabase, quiz, existingQuestion, orderIndex) {
               const opt = existingOptions[idx];
               return `
                 <div class="form-group">
-                  <label class="form-label" for="qb-opt-${label}">Pilihan ${label}</label>
-                  <input class="input" type="text" id="qb-opt-${label}" value="${escapeHtml(opt?.option_text || '')}" placeholder="Jawaban ${label}" required />
+                  <label class="form-label" for="qb-opt-${label}">${escapeHtml(t('quizBuilder.optionLabel', { label }))}</label>
+                  <input class="input" type="text" id="qb-opt-${label}" value="${escapeHtml(opt?.option_text || '')}" placeholder="${escapeHtml(t('quizBuilder.optionPlaceholder', { label }))}" required />
                 </div>
               `;
             })
@@ -196,24 +197,24 @@ function renderQuestionForm(supabase, quiz, existingQuestion, orderIndex) {
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="qb-correct-label">Kunci Jawaban Benar</label>
+            <label class="form-label" for="qb-correct-label">${escapeHtml(t('quizBuilder.correctKeyLabel'))}</label>
             <select class="select" id="qb-correct-label">
               ${labels
                 .map(
                   (label, idx) =>
-                    `<option value="${idx}" ${idx === defaultCorrectIdx ? 'selected' : ''}>Pilihan ${label}</option>`
+                    `<option value="${idx}" ${idx === defaultCorrectIdx ? 'selected' : ''}>${escapeHtml(t('quizBuilder.optionLabel', { label }))}</option>`
                 )
                 .join('')}
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label" for="qb-explanation">Pembahasan (ditampilkan setelah kuis dikirim)</label>
-            <input class="input" type="text" id="qb-explanation" value="${escapeHtml(existingQuestion?.answerKey?.explanation || '')}" placeholder="Penjelasan singkat mengapa jawaban tersebut benar" />
+            <label class="form-label" for="qb-explanation">${escapeHtml(t('quizBuilder.explanationInputLabel'))}</label>
+            <input class="input" type="text" id="qb-explanation" value="${escapeHtml(existingQuestion?.answerKey?.explanation || '')}" placeholder="${escapeHtml(t('quizBuilder.explanationPlaceholder'))}" />
           </div>
         </div>
         <div class="inline-actions" style="justify-content: flex-end;">
-          <button type="button" class="btn btn-secondary btn-sm" id="qb-cancel-form">Batal</button>
-          <button type="submit" class="btn btn-primary btn-sm" id="qb-save-question">Simpan Soal</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="qb-cancel-form">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="qb-save-question">${escapeHtml(t('quizBuilder.saveQuestionBtn'))}</button>
         </div>
       </div>
     </form>
@@ -233,13 +234,13 @@ function renderQuestionForm(supabase, quiz, existingQuestion, orderIndex) {
     const correctIdx = Number(document.getElementById('qb-correct-label').value);
     const explanation = document.getElementById('qb-explanation').value.trim();
 
-    if (!questionText || optionTexts.some((t) => !t)) {
-      errBox.innerHTML = renderAlert('Pertanyaan dan semua pilihan A–D wajib diisi.', 'error');
+    if (!questionText || optionTexts.some((txt) => !txt)) {
+      errBox.innerHTML = renderAlert(t('quizBuilder.requiredError'), 'error');
       return;
     }
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Menyimpan...';
+    saveBtn.textContent = t('common.saving');
 
     try {
       if (existingQuestion) {
@@ -319,12 +320,12 @@ function renderQuestionForm(supabase, quiz, existingQuestion, orderIndex) {
         if (keyInsErr) throw keyInsErr;
       }
 
-      showToast('Soal berhasil disimpan.', 'success');
+      showToast(t('quizBuilder.savedToast'), 'success');
       await renderQuestionsList(supabase, quiz);
     } catch (err) {
-      errBox.innerHTML = renderAlert(err?.message || 'Gagal menyimpan soal.', 'error');
+      errBox.innerHTML = renderAlert(err?.message || t('quizBuilder.saveError'), 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Simpan Soal';
+      saveBtn.textContent = t('quizBuilder.saveQuestionBtn');
     }
   });
 }

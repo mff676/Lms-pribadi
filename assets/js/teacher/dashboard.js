@@ -1,4 +1,5 @@
 import { requireAuth } from '../auth.js';
+import { onLanguageChange, t } from '../i18n.js';
 import {
   renderAlert,
   renderConfigWarningBanner,
@@ -9,6 +10,100 @@ import {
 import { escapeHtml, formatDateTime } from '../utils.js';
 
 const BASE_PATH = '../..';
+
+let viewState = null;
+
+function renderDashboardView() {
+  const alertEl = document.getElementById('page-alert');
+  const contentEl = document.getElementById('dashboard-content');
+  if (!viewState) return;
+
+  if (viewState.notConfigured) {
+    renderConfigWarningBanner(alertEl);
+    contentEl.innerHTML = renderEmptyState(
+      t('common.configRequiredTitle'),
+      t('teacher.dashboard.configDesc')
+    );
+    return;
+  }
+
+  const { students, activeStudents, courses, publishedCourses, attempts } = viewState;
+
+  contentEl.innerHTML = `
+    <div class="grid-3" style="margin-bottom: 1.5rem;">
+      <div class="card stat-card">
+        <div class="stat-label">${escapeHtml(t('teacher.dashboard.activeStudents'))}</div>
+        <div class="stat-value">${activeStudents}</div>
+        <div class="text-xs text-muted">${escapeHtml(t('teacher.dashboard.totalRegistered', { count: students.length }))}</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">${escapeHtml(t('teacher.dashboard.availableCourses'))}</div>
+        <div class="stat-value">${courses.length}</div>
+        <div class="text-xs text-muted">${escapeHtml(t('teacher.dashboard.publishedCount', { count: publishedCourses }))}</div>
+      </div>
+      <div class="card stat-card">
+        <div class="stat-label">${escapeHtml(t('teacher.dashboard.recentQuizActivity'))}</div>
+        <div class="stat-value">${attempts.length}</div>
+        <div class="text-xs text-muted">${escapeHtml(t('teacher.dashboard.recentQuizSubmissions'))}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2>${escapeHtml(t('teacher.dashboard.recentResultsTitle'))}</h2>
+        <a href="./progress.html" class="btn btn-secondary btn-sm">${escapeHtml(t('teacher.dashboard.viewAllProgress'))}</a>
+      </div>
+      ${
+        attempts.length === 0
+          ? renderEmptyState(
+              t('teacher.dashboard.emptyAttemptsTitle'),
+              t('teacher.dashboard.emptyAttemptsDesc')
+            )
+          : `
+        <div class="table-wrap" style="border: 0;">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>${escapeHtml(t('teacher.dashboard.colStudent'))}</th>
+                <th>${escapeHtml(t('teacher.dashboard.colQuiz'))}</th>
+                <th>${escapeHtml(t('teacher.dashboard.colScore'))}</th>
+                <th>${escapeHtml(t('teacher.dashboard.colStatus'))}</th>
+                <th>${escapeHtml(t('teacher.dashboard.colTime'))}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${attempts
+                .map((att) => {
+                  const student = Array.isArray(att.profiles) ? att.profiles[0] : att.profiles;
+                  const quiz = Array.isArray(att.quizzes) ? att.quizzes[0] : att.quizzes;
+                  return `
+                    <tr>
+                      <td>
+                        <div><strong>${escapeHtml(student?.full_name || '-')}</strong></div>
+                        <div class="text-xs text-muted font-mono">${escapeHtml(student?.username || '')}</div>
+                      </td>
+                      <td>${escapeHtml(quiz?.title || '-')}</td>
+                      <td><strong>${att.score}</strong></td>
+                      <td>
+                        ${
+                          att.passed
+                            ? `<span class="badge badge-success">${escapeHtml(t('common.passed'))}</span>`
+                            : `<span class="badge badge-warning">${escapeHtml(t('common.notPassed'))}</span>`
+                        }
+                      </td>
+                      <td class="text-secondary text-sm">${escapeHtml(formatDateTime(att.submitted_at))}</td>
+                    </tr>
+                  `;
+                })
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      `
+      }
+    </div>
+  `;
+}
 
 async function init() {
   const auth = await requireAuth({ role: 'teacher', basePath: BASE_PATH });
@@ -21,19 +116,20 @@ async function init() {
     profile: auth.profile,
   });
 
+  onLanguageChange(() => {
+    renderDashboardView();
+  });
+
   const alertEl = document.getElementById('page-alert');
   const contentEl = document.getElementById('dashboard-content');
 
   if (auth.notConfigured) {
-    renderConfigWarningBanner(alertEl);
-    contentEl.innerHTML = renderEmptyState(
-      'Menunggu Konfigurasi Supabase',
-      'Lengkapi assets/js/config.js untuk mulai memuat ringkasan pengajar.'
-    );
+    viewState = { notConfigured: true };
+    renderDashboardView();
     return;
   }
 
-  contentEl.innerHTML = renderLoadingState('Memuat ringkasan pengajar...');
+  contentEl.innerHTML = renderLoadingState(t('teacher.dashboard.loading'));
 
   try {
     const { supabase } = auth;
@@ -69,82 +165,10 @@ async function init() {
     const publishedCourses = courses.filter((c) => c.is_published).length;
     const attempts = attemptsRes.data ?? [];
 
-    contentEl.innerHTML = `
-      <div class="grid-3" style="margin-bottom: 1.5rem;">
-        <div class="card stat-card">
-          <div class="stat-label">Siswa Aktif</div>
-          <div class="stat-value">${activeStudents}</div>
-          <div class="text-xs text-muted">Total terdaftar: ${students.length} siswa</div>
-        </div>
-        <div class="card stat-card">
-          <div class="stat-label">Course Tersedia</div>
-          <div class="stat-value">${courses.length}</div>
-          <div class="text-xs text-muted">${publishedCourses} dipublikasikan</div>
-        </div>
-        <div class="card stat-card">
-          <div class="stat-label">Aktivitas Kuis Terbaru</div>
-          <div class="stat-value">${attempts.length}</div>
-          <div class="text-xs text-muted">Pengiriman kuis terakhir</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h2>Hasil Kuis Terbaru</h2>
-          <a href="./progress.html" class="btn btn-secondary btn-sm">Lihat Semua Progres</a>
-        </div>
-        ${
-          attempts.length === 0
-            ? renderEmptyState(
-                'Belum ada aktivitas kuis',
-                'Hasil kuis siswa akan muncul di sini setelah siswa mulai mengerjakan kuis.'
-              )
-            : `
-          <div class="table-wrap" style="border: 0;">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th>Siswa</th>
-                  <th>Kuis</th>
-                  <th>Nilai</th>
-                  <th>Status</th>
-                  <th>Waktu</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${attempts
-                  .map((att) => {
-                    const student = Array.isArray(att.profiles) ? att.profiles[0] : att.profiles;
-                    const quiz = Array.isArray(att.quizzes) ? att.quizzes[0] : att.quizzes;
-                    return `
-                      <tr>
-                        <td>
-                          <div><strong>${escapeHtml(student?.full_name || '-')}</strong></div>
-                          <div class="text-xs text-muted font-mono">${escapeHtml(student?.username || '')}</div>
-                        </td>
-                        <td>${escapeHtml(quiz?.title || '-')}</td>
-                        <td><strong>${att.score}</strong></td>
-                        <td>
-                          ${
-                            att.passed
-                              ? '<span class="badge badge-success">Lulus</span>'
-                              : '<span class="badge badge-warning">Belum Lulus</span>'
-                          }
-                        </td>
-                        <td class="text-secondary text-sm">${escapeHtml(formatDateTime(att.submitted_at))}</td>
-                      </tr>
-                    `;
-                  })
-                  .join('')}
-              </tbody>
-            </table>
-          </div>
-        `
-        }
-      </div>
-    `;
+    viewState = { students, activeStudents, courses, publishedCourses, attempts };
+    renderDashboardView();
   } catch (err) {
-    alertEl.innerHTML = renderAlert(err?.message || 'Gagal memuat data dashboard.', 'error');
+    alertEl.innerHTML = renderAlert(err?.message || t('teacher.dashboard.loadError'), 'error');
     contentEl.innerHTML = '';
   }
 }

@@ -1,5 +1,15 @@
+import {
+  bindLanguageSwitchers,
+  onLanguageChange,
+  renderLanguageToggle,
+  syncStaticI18n,
+  t,
+} from './i18n.js';
 import { escapeHtml } from './utils.js';
 import { logout } from './auth.js';
+
+let lastShellOptions = null;
+let shellLangSubscribed = false;
 
 export const ICONS = {
   eye: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
@@ -35,7 +45,7 @@ export function bindPasswordToggles(root = document) {
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
       btn.innerHTML = show ? ICONS.eyeOff : ICONS.eye;
-      btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+      btn.setAttribute('aria-label', show ? t('common.hidePassword') : t('common.showPassword'));
     });
   });
 }
@@ -69,7 +79,7 @@ export function openModal({ title, bodyHtml, footerHtml = '', size = 'md' }) {
     <div class="modal-card ${size === 'lg' ? 'modal-lg' : ''}" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
       <div class="modal-header">
         <h3 id="app-modal-title">${escapeHtml(title)}</h3>
-        <button type="button" class="btn btn-ghost btn-icon" id="app-modal-close" aria-label="Tutup">
+        <button type="button" class="btn btn-ghost btn-icon" id="app-modal-close" aria-label="${escapeHtml(t('common.close'))}">
           ${ICONS.x}
         </button>
       </div>
@@ -113,7 +123,7 @@ export function renderEmptyState(title, description, actionHtml = '') {
   `;
 }
 
-export function renderLoadingState(text = 'Memuat data...') {
+export function renderLoadingState(text = t('common.loading')) {
   return `
     <div class="loading-state">
       <span class="spinner" aria-hidden="true"></span>
@@ -128,27 +138,44 @@ export function renderConfigWarningBanner(targetEl) {
     <div class="alert alert-warning">
       ${ICONS.alert}
       <div>
-        <strong>Supabase belum dikonfigurasi.</strong>
-        Isi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> pada file
-        <code>assets/js/config.js</code> agar aplikasi dapat terhubung ke database.
+        <strong>${escapeHtml(t('common.configBannerStrong'))}</strong>
+        ${t('common.configBannerBody', {
+          url: '<code>SUPABASE_URL</code>',
+          key: '<code>SUPABASE_ANON_KEY</code>',
+          file: '<code>assets/js/config.js</code>',
+        })}
       </div>
     </div>
   `;
 }
 
-export function renderShell({ basePath = '../..', role = 'student', activeNav = '', profile = null, hideSidebar = false }) {
+export function renderShell(options = {}) {
+  lastShellOptions = options;
+  if (!shellLangSubscribed) {
+    shellLangSubscribed = true;
+    onLanguageChange(() => {
+      syncStaticI18n(document);
+      if (lastShellOptions) {
+        renderShell(lastShellOptions);
+      }
+    });
+  }
+
+  syncStaticI18n(document);
+
+  const { basePath = '../..', role = 'student', activeNav = '', profile = null, hideSidebar = false } = options;
   const cleanBase = basePath.replace(/\/$/, '');
 
   const teacherNav = [
-    { id: 'dashboard', label: 'Ringkasan', href: `${cleanBase}/pages/teacher/dashboard.html`, icon: ICONS.home },
-    { id: 'students', label: 'Siswa', href: `${cleanBase}/pages/teacher/students.html`, icon: ICONS.users },
-    { id: 'courses', label: 'Course & Materi', href: `${cleanBase}/pages/teacher/courses.html`, icon: ICONS.book },
-    { id: 'progress', label: 'Progres Siswa', href: `${cleanBase}/pages/teacher/progress.html`, icon: ICONS.chart },
+    { id: 'dashboard', label: t('nav.teacher.dashboard'), href: `${cleanBase}/pages/teacher/dashboard.html`, icon: ICONS.home },
+    { id: 'students', label: t('nav.teacher.students'), href: `${cleanBase}/pages/teacher/students.html`, icon: ICONS.users },
+    { id: 'courses', label: t('nav.teacher.courses'), href: `${cleanBase}/pages/teacher/courses.html`, icon: ICONS.book },
+    { id: 'progress', label: t('nav.teacher.progress'), href: `${cleanBase}/pages/teacher/progress.html`, icon: ICONS.chart },
   ];
 
   const studentNav = [
-    { id: 'dashboard', label: 'Course Saya', href: `${cleanBase}/pages/student/dashboard.html`, icon: ICONS.book },
-    { id: 'account', label: 'Ganti Password', href: `${cleanBase}/pages/student/account.html`, icon: ICONS.key },
+    { id: 'dashboard', label: t('nav.student.dashboard'), href: `${cleanBase}/pages/student/dashboard.html`, icon: ICONS.book },
+    { id: 'account', label: t('nav.student.account'), href: `${cleanBase}/pages/student/account.html`, icon: ICONS.key },
   ];
 
   const navItems = role === 'teacher' ? teacherNav : studentNav;
@@ -164,16 +191,17 @@ export function renderShell({ basePath = '../..', role = 'student', activeNav = 
         ${
           hideSidebar
             ? ''
-            : `<button type="button" class="menu-toggle-btn" id="menu-toggle-btn" aria-label="Buka menu navigasi">
+            : `<button type="button" class="menu-toggle-btn" id="menu-toggle-btn" aria-label="${escapeHtml(t('nav.openMenu'))}">
                 ${ICONS.menu}
               </button>`
         }
         <a class="brand-link" href="${homeHref}">
-          <img class="brand-logo" src="${cleanBase}/assets/images/logo.svg" alt="Logo GameMaker LMS" />
-          <span>GameMaker LMS</span>
+          <img class="brand-logo" src="${cleanBase}/assets/images/logo.svg" alt="GameMaker LMS" />
+          <span>${escapeHtml(t('common.appName'))}</span>
         </a>
       </div>
       <div class="topbar-right">
+        ${renderLanguageToggle()}
         ${
           profile
             ? `<div class="user-chip" title="${escapeHtml(profile.full_name)}">
@@ -184,10 +212,11 @@ export function renderShell({ basePath = '../..', role = 'student', activeNav = 
         }
         <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">
           ${ICONS.logout}
-          <span>Keluar</span>
+          <span>${escapeHtml(t('nav.logout'))}</span>
         </button>
       </div>
     `;
+    bindLanguageSwitchers(topbarEl);
   }
 
   if (sidebarEl) {
@@ -196,7 +225,7 @@ export function renderShell({ basePath = '../..', role = 'student', activeNav = 
       backdropEl?.classList.add('hidden');
     } else {
       sidebarEl.innerHTML = `
-        <div class="sidebar-section-label">${role === 'teacher' ? 'Panel Teacher' : 'Area Belajar'}</div>
+        <div class="sidebar-section-label">${escapeHtml(role === 'teacher' ? t('nav.teacherPanel') : t('nav.studentArea'))}</div>
         ${navItems
           .map(
             (item) => `
@@ -209,7 +238,7 @@ export function renderShell({ basePath = '../..', role = 'student', activeNav = 
           .join('')}
         <div class="sidebar-footer">
           <div class="text-xs text-muted" style="padding: 0 0.75rem;">
-            ${role === 'teacher' ? 'Mode Pengajar' : 'Mode Siswa'}
+            ${escapeHtml(role === 'teacher' ? t('nav.teacherMode') : t('nav.studentMode'))}
           </div>
         </div>
       `;

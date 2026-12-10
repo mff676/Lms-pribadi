@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { requireAuth } from '../auth.js';
 import { renderRichContent } from '../content-renderer.js';
+import { onLanguageChange, t } from '../i18n.js';
 import { bindLightbox } from '../lightbox.js';
 import { createSignedMaterialUrl } from '../supabase-client.js';
 import {
@@ -36,7 +37,7 @@ async function loadCourseTree() {
   const editorEl = document.getElementById('editor-container');
   const alertEl = document.getElementById('page-alert');
   alertEl.innerHTML = '';
-  editorEl.innerHTML = renderLoadingState('Memuat struktur course...');
+  editorEl.innerHTML = renderLoadingState(t('teacher.editor.loadingTree'));
 
   try {
     const { supabase } = ctx;
@@ -49,11 +50,12 @@ async function loadCourseTree() {
 
     if (cErr) throw cErr;
     if (!course) {
-      document.getElementById('course-title').textContent = 'Course tidak ditemukan';
+      state.course = null;
+      document.getElementById('course-title').textContent = t('teacher.editor.notFoundTitle');
       editorEl.innerHTML = renderEmptyState(
-        'Course tidak ditemukan',
-        'Periksa kembali URL atau kembali ke daftar course.',
-        `<a class="btn btn-primary" href="./courses.html">Kembali ke Course</a>`
+        t('teacher.editor.notFoundTitle'),
+        t('teacher.editor.notFoundDesc'),
+        `<a class="btn btn-primary" href="./courses.html">${escapeHtml(t('teacher.editor.backCourseBtn'))}</a>`
       );
       return;
     }
@@ -111,7 +113,7 @@ async function loadCourseTree() {
     renderHeader();
     renderEditor();
   } catch (err) {
-    alertEl.innerHTML = renderAlert(err?.message || 'Gagal memuat editor course.', 'error');
+    alertEl.innerHTML = renderAlert(err?.message || t('teacher.editor.loadError'), 'error');
     editorEl.innerHTML = '';
   }
 }
@@ -119,18 +121,22 @@ async function loadCourseTree() {
 function renderHeader() {
   const { course } = state;
   document.getElementById('course-title').textContent = course.title;
-  document.getElementById('course-subtitle').textContent = `${course.level} • ${state.meetings.length} Meeting • ${state.topics.length} Topic`;
+  document.getElementById('course-subtitle').textContent = t('teacher.editor.subtitleMeta', {
+    level: course.level,
+    meetings: state.meetings.length,
+    topics: state.topics.length,
+  });
 
   const actionsEl = document.getElementById('course-header-actions');
   actionsEl.innerHTML = `
     <span class="badge ${course.is_published ? 'badge-success' : 'badge-warning'}">
-      ${course.is_published ? 'Dipublikasikan' : 'Draft'}
+      ${escapeHtml(course.is_published ? t('common.published') : t('common.draft'))}
     </span>
     <button type="button" class="btn btn-secondary btn-sm" id="open-import-json-btn">
-      Import JSON
+      ${escapeHtml(t('teacher.editor.importJson'))}
     </button>
     <button type="button" class="btn btn-secondary btn-sm" id="toggle-publish-btn">
-      ${course.is_published ? 'Jadikan Draft' : 'Publikasikan Course'}
+      ${escapeHtml(course.is_published ? t('teacher.editor.setDraft') : t('teacher.editor.publishCourse'))}
     </button>
   `;
 
@@ -149,11 +155,11 @@ function renderHeader() {
       .update({ is_published: !course.is_published })
       .eq('id', course.id);
     if (error) {
-      showToast(error.message || 'Gagal memperbarui status.', 'error');
+      showToast(error.message || t('teacher.editor.statusError'), 'error');
       return;
     }
     showToast(
-      course.is_published ? 'Course diubah ke Draft.' : 'Course dipublikasikan ke siswa.',
+      course.is_published ? t('teacher.editor.setDraftToast') : t('teacher.editor.publishedToast'),
       'success'
     );
     await loadCourseTree();
@@ -167,52 +173,52 @@ function renderEditor() {
     <div class="course-workspace">
       <aside class="curriculum-panel">
         <div class="curriculum-header" style="display: flex; justify-content: space-between; align-items: center;">
-          <strong class="text-sm">Struktur Meeting & Topic</strong>
-          <button type="button" class="btn btn-primary btn-sm" id="add-meeting-btn">+ Meeting</button>
+          <strong class="text-sm">${escapeHtml(t('teacher.editor.treeTitle'))}</strong>
+          <button type="button" class="btn btn-primary btn-sm" id="add-meeting-btn">${escapeHtml(t('teacher.editor.addMeetingBtn'))}</button>
         </div>
         <div id="curriculum-tree">
           ${
             state.meetings.length === 0
-              ? `<div style="padding: 1.25rem;" class="text-sm text-secondary">Belum ada meeting. Klik "+ Meeting" untuk mulai menyusun materi.</div>`
+              ? `<div style="padding: 1.25rem;" class="text-sm text-secondary">${escapeHtml(t('teacher.editor.emptyMeetings'))}</div>`
               : state.meetings
                   .map((m) => {
-                    const mTopics = state.topics.filter((t) => t.meeting_id === m.id);
+                    const mTopics = state.topics.filter((tItem) => tItem.meeting_id === m.id);
                     return `
                       <div class="meeting-group">
                         <div class="meeting-toggle" style="cursor: default; flex-wrap: wrap;">
                           <div style="min-width: 0; flex: 1;">
                             <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.15rem;">
-                              <span class="text-xs text-muted">Meeting ${m.order_index}</span>
+                              <span class="text-xs text-muted">${escapeHtml(t('common.meeting'))} ${m.order_index}</span>
                               <button
                                 type="button"
                                 class="meeting-lock-btn ${m.is_locked ? 'locked' : ''}"
                                 data-toggle-lock="${m.id}"
-                                title="${m.is_locked ? 'Buka Meeting untuk siswa' : 'Kunci Meeting agar belum bisa dibuka siswa'}"
+                                title="${escapeHtml(m.is_locked ? t('teacher.editor.unlockMeetingTitle') : t('teacher.editor.lockMeetingTitle'))}"
                               >
                                 ${m.is_locked ? ICONS.lock : ICONS.unlock}
-                                <span>${m.is_locked ? 'Terkunci' : 'Terbuka'}</span>
+                                <span>${escapeHtml(m.is_locked ? t('common.locked') : t('common.unlocked'))}</span>
                               </button>
                             </div>
                             <div>${escapeHtml(m.title)}</div>
                           </div>
                           <div class="inline-actions">
-                            <button type="button" class="btn btn-ghost btn-sm" data-add-topic="${m.id}" title="Tambah Topic">+ Topic</button>
-                            <button type="button" class="btn btn-ghost btn-sm" data-edit-meeting="${m.id}">Edit</button>
-                            <button type="button" class="btn btn-ghost btn-sm" data-del-meeting="${m.id}" style="color: var(--color-danger);">Hapus</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-add-topic="${m.id}" title="${escapeHtml(t('teacher.editor.addTopicTitle'))}">${escapeHtml(t('teacher.editor.addTopicBtn'))}</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-edit-meeting="${m.id}">${escapeHtml(t('common.edit'))}</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-del-meeting="${m.id}" style="color: var(--color-danger);">${escapeHtml(t('common.delete'))}</button>
                           </div>
                         </div>
                         <div class="topic-list">
                           ${
                             mTopics.length === 0
-                              ? `<div class="text-xs text-muted" style="padding: 0.25rem 0.625rem;">Belum ada topic</div>`
+                              ? `<div class="text-xs text-muted" style="padding: 0.25rem 0.625rem;">${escapeHtml(t('teacher.editor.emptyTopics'))}</div>`
                               : mTopics
-                                  .map((t) => {
-                                    const active = t.id === state.selectedTopicId;
-                                    const qCount = state.quizzes.filter((q) => q.topic_id === t.id).length;
+                                  .map((tItem) => {
+                                    const active = tItem.id === state.selectedTopicId;
+                                    const qCount = state.quizzes.filter((q) => q.topic_id === tItem.id).length;
                                     return `
-                                      <button type="button" class="topic-btn ${active ? 'active' : ''}" data-select-topic="${t.id}">
-                                        <span>${escapeHtml(t.title)}</span>
-                                        ${qCount > 0 ? `<span class="badge badge-primary">${qCount} Kuis</span>` : ''}
+                                      <button type="button" class="topic-btn ${active ? 'active' : ''}" data-select-topic="${tItem.id}">
+                                        <span>${escapeHtml(tItem.title)}</span>
+                                        ${qCount > 0 ? `<span class="badge badge-primary">${escapeHtml(t('teacher.editor.quizBadge', { count: qCount }))}</span>` : ''}
                                       </button>
                                     `;
                                   })
@@ -244,12 +250,12 @@ function renderEditor() {
         .update({ is_locked: nextLocked })
         .eq('id', m.id);
       if (error) {
-        showToast(error.message || 'Gagal mengubah status kunci meeting.', 'error');
+        showToast(error.message || t('teacher.editor.lockError'), 'error');
         btn.disabled = false;
         return;
       }
       showToast(
-        nextLocked ? 'Meeting dikunci untuk siswa.' : 'Meeting dibuka untuk siswa.',
+        nextLocked ? t('teacher.editor.lockedToast') : t('teacher.editor.unlockedToast'),
         'success'
       );
       await loadCourseTree();
@@ -269,13 +275,13 @@ function renderEditor() {
 
   editorEl.querySelectorAll('[data-del-meeting]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      if (!window.confirm('Hapus meeting ini beserta semua topic, materi, dan kuis di dalamnya?')) return;
+      if (!window.confirm(t('teacher.editor.confirmDeleteMeeting'))) return;
       const { error } = await ctx.supabase.from('meetings').delete().eq('id', btn.dataset.delMeeting);
       if (error) {
         showToast(error.message, 'error');
         return;
       }
-      showToast('Meeting dihapus.', 'success');
+      showToast(t('teacher.editor.deletedMeetingToast'), 'success');
       await loadCourseTree();
     });
   });
@@ -294,11 +300,11 @@ function renderSelectedTopicPanel() {
   const panel = document.getElementById('topic-editor-panel');
   if (!panel) return;
 
-  const topic = state.topics.find((t) => t.id === state.selectedTopicId);
+  const topic = state.topics.find((tItem) => tItem.id === state.selectedTopicId);
   if (!topic) {
     panel.innerHTML = renderEmptyState(
-      'Pilih atau buat Topic',
-      'Pilih salah satu Topic di panel kiri untuk menambahkan materi (teks, gambar, PDF, video) dan kuis.'
+      t('teacher.editor.selectTopicTitle'),
+      t('teacher.editor.selectTopicDesc')
     );
     return;
   }
@@ -316,28 +322,28 @@ function renderSelectedTopicPanel() {
           ${topic.description ? `<p class="text-sm text-secondary" style="margin-top: 0.25rem;">${escapeHtml(topic.description)}</p>` : ''}
         </div>
         <div class="inline-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="edit-topic-btn">Edit Topic</button>
-          <button type="button" class="btn btn-danger btn-sm" id="del-topic-btn">Hapus Topic</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="edit-topic-btn">${escapeHtml(t('teacher.editor.editTopicBtn'))}</button>
+          <button type="button" class="btn btn-danger btn-sm" id="del-topic-btn">${escapeHtml(t('teacher.editor.delTopicBtn'))}</button>
         </div>
       </div>
 
       <div class="divider"></div>
 
       <div class="toolbar">
-        <h3>Materi Pembelajaran (${blocks.length})</h3>
+        <h3>${escapeHtml(t('teacher.editor.materialsHeading', { count: blocks.length }))}</h3>
         <div class="inline-actions">
-          <button type="button" class="btn btn-secondary btn-sm" data-add-block="text">+ Teks</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-add-block="image">+ Gambar</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-add-block="image_compare">+ Before vs After</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-add-block="pdf">+ PDF</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-add-block="video">+ Video</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-block="text">${escapeHtml(t('teacher.editor.addText'))}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-block="image">${escapeHtml(t('teacher.editor.addImage'))}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-block="image_compare">${escapeHtml(t('teacher.editor.addCompare'))}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-block="pdf">${escapeHtml(t('teacher.editor.addPdf'))}</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-block="video">${escapeHtml(t('teacher.editor.addVideo'))}</button>
         </div>
       </div>
 
       <div id="topic-blocks-list">
         ${
           blocks.length === 0
-            ? renderEmptyState('Belum ada materi', 'Tambahkan blok teks, gambar, perbandingan Before vs After, PDF, atau link video YouTube unlisted.')
+            ? renderEmptyState(t('teacher.editor.emptyBlocksTitle'), t('teacher.editor.emptyBlocksDesc'))
             : blocks
                 .map(
                   (block, idx) => `
@@ -349,11 +355,11 @@ function renderSelectedTopicPanel() {
                             ? 'BEFORE VS AFTER'
                             : block.block_type.toUpperCase()
                         )}</span>
-                        <strong>${escapeHtml(block.title || `Materi #${idx + 1}`)}</strong>
+                        <strong>${escapeHtml(block.title || t('teacher.editor.defaultBlockTitle', { num: idx + 1 }))}</strong>
                       </div>
                       <div class="inline-actions">
-                        <button type="button" class="btn btn-secondary btn-sm" data-edit-block="${block.id}">Edit</button>
-                        <button type="button" class="btn btn-danger btn-sm" data-del-block="${block.id}">Hapus</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-edit-block="${block.id}">${escapeHtml(t('common.edit'))}</button>
+                        <button type="button" class="btn btn-danger btn-sm" data-del-block="${block.id}">${escapeHtml(t('common.delete'))}</button>
                       </div>
                     </div>
                     <div class="text-sm text-secondary" data-preview-block="${block.id}">
@@ -370,16 +376,16 @@ function renderSelectedTopicPanel() {
 
       <div class="toolbar">
         <div>
-          <h3>Kuis pada Topic Ini (${quizzes.length})</h3>
-          <p class="text-xs text-muted">Satu topic dapat memiliki lebih dari satu kuis. Progres dihitung dari kelulusan kuis.</p>
+          <h3>${escapeHtml(t('teacher.editor.quizzesHeading', { count: quizzes.length }))}</h3>
+          <p class="text-xs text-muted">${escapeHtml(t('teacher.editor.quizzesHint'))}</p>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" id="add-quiz-btn">+ Tambah Kuis</button>
+        <button type="button" class="btn btn-primary btn-sm" id="add-quiz-btn">${escapeHtml(t('teacher.editor.addQuizBtn'))}</button>
       </div>
 
       <div>
         ${
           quizzes.length === 0
-            ? renderEmptyState('Belum ada kuis', 'Tambahkan kuis pilihan ganda untuk mengukur pemahaman siswa pada topic ini.')
+            ? renderEmptyState(t('teacher.editor.emptyQuizzesTitle'), t('teacher.editor.emptyQuizzesDesc'))
             : quizzes
                 .map(
                   (qz) => `
@@ -388,18 +394,18 @@ function renderSelectedTopicPanel() {
                       <div class="inline-actions">
                         <strong>${escapeHtml(qz.title)}</strong>
                         <span class="badge ${qz.is_published ? 'badge-success' : 'badge-warning'}">
-                          ${qz.is_published ? 'Aktif' : 'Draft'}
+                          ${escapeHtml(qz.is_published ? t('common.active') : t('common.draft'))}
                         </span>
                       </div>
                       <div class="text-xs text-muted" style="margin-top: 0.25rem;">
-                        Nilai minimal lulus: ${qz.passing_score}
+                        ${escapeHtml(t('teacher.editor.passingLabel', { score: qz.passing_score }))}
                         ${qz.description ? ` • ${escapeHtml(qz.description)}` : ''}
                       </div>
                     </div>
                     <div class="inline-actions">
-                      <button type="button" class="btn btn-primary btn-sm" data-manage-questions="${qz.id}">Kelola Soal</button>
-                      <button type="button" class="btn btn-secondary btn-sm" data-edit-quiz="${qz.id}">Edit Info</button>
-                      <button type="button" class="btn btn-danger btn-sm" data-del-quiz="${qz.id}">Hapus</button>
+                      <button type="button" class="btn btn-primary btn-sm" data-manage-questions="${qz.id}">${escapeHtml(t('teacher.editor.manageQuestions'))}</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-edit-quiz="${qz.id}">${escapeHtml(t('teacher.editor.editInfo'))}</button>
+                      <button type="button" class="btn btn-danger btn-sm" data-del-quiz="${qz.id}">${escapeHtml(t('common.delete'))}</button>
                     </div>
                   </div>
                 `
@@ -412,13 +418,13 @@ function renderSelectedTopicPanel() {
 
   document.getElementById('edit-topic-btn')?.addEventListener('click', () => openTopicModal(topic.meeting_id, topic));
   document.getElementById('del-topic-btn')?.addEventListener('click', async () => {
-    if (!window.confirm('Hapus topic ini beserta materi dan kuis di dalamnya?')) return;
+    if (!window.confirm(t('teacher.editor.confirmDeleteTopic'))) return;
     const { error } = await ctx.supabase.from('topics').delete().eq('id', topic.id);
     if (error) {
       showToast(error.message, 'error');
       return;
     }
-    showToast('Topic dihapus.', 'success');
+    showToast(t('teacher.editor.deletedTopicToast'), 'success');
     await loadCourseTree();
   });
 
@@ -458,7 +464,7 @@ function renderSelectedTopicPanel() {
       const blk = blocks.find((b) => b.id === input.dataset.slotUpload);
       if (!file || !blk) return;
       const label = input.closest('label');
-      if (label) label.textContent = 'Mengupload...';
+      if (label) label.textContent = t('common.uploading');
       await uploadSlotImage({
         supabase: ctx.supabase,
         courseId,
@@ -473,7 +479,7 @@ function renderSelectedTopicPanel() {
   panel.querySelectorAll('[data-del-block]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const blk = blocks.find((b) => b.id === btn.dataset.delBlock);
-      if (!blk || !window.confirm('Hapus blok materi ini?')) return;
+      if (!blk || !window.confirm(t('teacher.editor.confirmDeleteBlock'))) return;
       const pathsToRemove = [blk.storage_path, blk.secondary_storage_path].filter(Boolean);
       if (pathsToRemove.length > 0) {
         await ctx.supabase.storage.from(CONFIG.STORAGE_BUCKET).remove(pathsToRemove);
@@ -483,7 +489,7 @@ function renderSelectedTopicPanel() {
         showToast(error.message, 'error');
         return;
       }
-      showToast('Materi dihapus.', 'success');
+      showToast(t('teacher.editor.deletedBlockToast'), 'success');
       await loadCourseTree();
     });
   });
@@ -518,13 +524,13 @@ function renderSelectedTopicPanel() {
 
   panel.querySelectorAll('[data-del-quiz]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      if (!window.confirm('Hapus kuis ini beserta semua soal dan riwayat pengerjaan?')) return;
+      if (!window.confirm(t('teacher.editor.confirmDeleteQuiz'))) return;
       const { error } = await ctx.supabase.from('quizzes').delete().eq('id', btn.dataset.delQuiz);
       if (error) {
         showToast(error.message, 'error');
         return;
       }
-      showToast('Kuis dihapus.', 'success');
+      showToast(t('teacher.editor.deletedQuizToast'), 'success');
       await loadCourseTree();
     });
   });
@@ -540,58 +546,58 @@ function renderBlockPreviewSummary(block) {
     if (!block.storage_path) {
       return `
         <div class="slot-upload-card">
-          <div><span class="badge badge-warning">Slot Gambar Kosong</span></div>
-          <div class="slot-upload-hint">${escapeHtml(meta.placeholder_hint || 'Belum ada gambar yang diupload untuk blok ini.')}</div>
+          <div><span class="badge badge-warning">${escapeHtml(t('teacher.editor.slotEmptyBadge'))}</span></div>
+          <div class="slot-upload-hint">${escapeHtml(meta.placeholder_hint || t('teacher.editor.slotEmptyDefaultHint'))}</div>
           <label class="btn btn-primary btn-sm" style="align-self: flex-start; cursor: pointer;">
-            Upload Gambar Sekarang
+            ${escapeHtml(t('teacher.editor.uploadImageNow'))}
             <input type="file" accept="image/*" class="sr-only" data-slot-upload="${block.id}" data-slot-key="primary" />
           </label>
         </div>
       `;
     }
-    return `<div id="teacher-preview-${block.id}" class="text-xs text-muted">Memuat pratinjau gambar...</div>`;
+    return `<div id="teacher-preview-${block.id}" class="text-xs text-muted">${escapeHtml(t('teacher.editor.loadingImagePreview'))}</div>`;
   }
   if (block.block_type === 'image_compare') {
     const missingBefore = !block.storage_path;
     const missingAfter = !block.secondary_storage_path;
     if (missingBefore || missingAfter) {
-      const beforeLabel = meta.before_label || 'Sebelum';
-      const afterLabel = meta.after_label || 'Sesudah';
+      const beforeLabel = meta.before_label || t('common.before');
+      const afterLabel = meta.after_label || t('common.after');
       return `
         <div class="slot-upload-card">
-          <div><span class="badge badge-warning">Slot Before vs After Belum Lengkap</span></div>
-          <div class="slot-upload-hint">${escapeHtml(meta.placeholder_hint || 'Upload gambar Before dan After untuk blok perbandingan ini.')}</div>
+          <div><span class="badge badge-warning">${escapeHtml(t('teacher.editor.compareIncompleteBadge'))}</span></div>
+          <div class="slot-upload-hint">${escapeHtml(meta.placeholder_hint || t('teacher.editor.compareDefaultHint'))}</div>
           <div class="inline-actions">
             ${
               missingBefore
                 ? `<label class="btn btn-primary btn-sm" style="cursor: pointer;">
-                    Upload Gambar Before (${escapeHtml(beforeLabel)})
+                    ${escapeHtml(t('teacher.editor.uploadBeforeBtn', { label: beforeLabel }))}
                     <input type="file" accept="image/*" class="sr-only" data-slot-upload="${block.id}" data-slot-key="primary" />
                   </label>`
-                : `<span class="badge badge-success">Before terupload</span>`
+                : `<span class="badge badge-success">${escapeHtml(t('teacher.editor.beforeUploaded'))}</span>`
             }
             ${
               missingAfter
                 ? `<label class="btn btn-primary btn-sm" style="cursor: pointer;">
-                    Upload Gambar After (${escapeHtml(afterLabel)})
+                    ${escapeHtml(t('teacher.editor.uploadAfterBtn', { label: afterLabel }))}
                     <input type="file" accept="image/*" class="sr-only" data-slot-upload="${block.id}" data-slot-key="secondary" />
                   </label>`
-                : `<span class="badge badge-success">After terupload</span>`
+                : `<span class="badge badge-success">${escapeHtml(t('teacher.editor.afterUploaded'))}</span>`
             }
           </div>
         </div>
       `;
     }
-    return `<div id="teacher-preview-${block.id}" class="text-xs text-muted">Memuat pratinjau Before vs After...</div>`;
+    return `<div id="teacher-preview-${block.id}" class="text-xs text-muted">${escapeHtml(t('teacher.editor.loadingComparePreview'))}</div>`;
   }
   if (block.block_type === 'video') {
     if (block.external_url) {
       const parsed = parseVideoEmbed(block.external_url);
-      return `Link video (${escapeHtml(parsed?.provider || 'eksternal')}): <a href="${escapeHtml(block.external_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(block.external_url)}</a>`;
+      return `${escapeHtml(t('teacher.editor.videoLinkLabel', { provider: parsed?.provider || t('teacher.editor.externalProvider') }))} <a href="${escapeHtml(block.external_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(block.external_url)}</a>`;
     }
-    return `File video di Storage: <code>${escapeHtml(block.storage_path || '-')}</code>`;
+    return `${escapeHtml(t('teacher.editor.videoStorageLabel'))} <code>${escapeHtml(block.storage_path || '-')}</code>`;
   }
-  return `File privat di Storage: <code>${escapeHtml(block.storage_path || '-')}</code>`;
+  return `${escapeHtml(t('teacher.editor.privateStorageLabel'))} <code>${escapeHtml(block.storage_path || '-')}</code>`;
 }
 
 async function hydrateTeacherImagePreview(block) {
@@ -603,7 +609,7 @@ async function hydrateTeacherImagePreview(block) {
     el.innerHTML = `
       <img
         src="${escapeHtml(signedUrl)}"
-        alt="${escapeHtml(block.title || 'Gambar Materi')}"
+        alt="${escapeHtml(block.title || t('lightbox.defaultAlt'))}"
         data-lightbox
         data-caption="${escapeHtml(block.meta?.caption || block.title || '')}"
         style="max-height: 180px; border-radius: 6px; border: 1px solid var(--border-subtle);"
@@ -624,8 +630,8 @@ async function hydrateTeacherComparePreview(block) {
       createSignedMaterialUrl(block.secondary_storage_path, 3600),
     ]);
     if (!beforeUrl || !afterUrl) return;
-    const beforeLabel = block.meta?.before_label || 'Sebelum';
-    const afterLabel = block.meta?.after_label || 'Sesudah';
+    const beforeLabel = block.meta?.before_label || t('common.before');
+    const afterLabel = block.meta?.after_label || t('common.after');
     el.innerHTML = `
       <div class="image-compare-grid">
         <div class="image-compare-item">
@@ -650,25 +656,25 @@ function openMeetingModal(meeting = null) {
   const nextOrder = state.meetings.length + 1;
 
   openModal({
-    title: isEdit ? 'Edit Meeting' : 'Tambah Meeting',
+    title: isEdit ? t('teacher.editor.editMeetingTitle') : t('teacher.editor.addMeetingTitle'),
     bodyHtml: `
       <form id="meeting-form" class="form-stack">
         <div id="modal-error"></div>
         <div class="form-group">
-          <label class="form-label" for="meeting-title">Judul Meeting</label>
-          <input class="input" type="text" id="meeting-title" value="${escapeHtml(meeting?.title || '')}" placeholder="Contoh: Meeting 1: Introduction to GameMaker" required />
+          <label class="form-label" for="meeting-title">${escapeHtml(t('teacher.editor.meetingTitleLabel'))}</label>
+          <input class="input" type="text" id="meeting-title" value="${escapeHtml(meeting?.title || '')}" placeholder="${escapeHtml(t('teacher.editor.meetingTitlePlaceholder'))}" required />
         </div>
         <div class="form-group">
-          <label class="form-label" for="meeting-order">Urutan</label>
+          <label class="form-label" for="meeting-order">${escapeHtml(t('teacher.editor.orderLabel'))}</label>
           <input class="input" type="number" min="1" id="meeting-order" value="${meeting?.order_index ?? nextOrder}" required />
         </div>
         <div class="form-group">
-          <label class="form-label" for="meeting-desc">Deskripsi (opsional)</label>
+          <label class="form-label" for="meeting-desc">${escapeHtml(t('teacher.editor.descOptionalLabel'))}</label>
           <textarea class="textarea" id="meeting-desc" style="min-height: 75px;">${escapeHtml(meeting?.description || '')}</textarea>
         </div>
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-meeting-btn">Simpan</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-meeting-btn">${escapeHtml(t('common.save'))}</button>
         </div>
       </form>
     `,
@@ -684,12 +690,12 @@ function openMeetingModal(meeting = null) {
     const description = document.getElementById('meeting-desc').value.trim();
 
     if (!title) {
-      errBox.innerHTML = renderAlert('Judul meeting wajib diisi.', 'error');
+      errBox.innerHTML = renderAlert(t('teacher.editor.meetingTitleRequired'), 'error');
       return;
     }
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Menyimpan...';
+    saveBtn.textContent = t('common.saving');
 
     try {
       const payload = { course_id: courseId, title, order_index: orderIndex, description };
@@ -698,41 +704,41 @@ function openMeetingModal(meeting = null) {
         : await ctx.supabase.from('meetings').insert(payload);
       if (error) throw error;
       closeModal();
-      showToast('Meeting berhasil disimpan.', 'success');
+      showToast(t('teacher.editor.meetingSavedToast'), 'success');
       await loadCourseTree();
     } catch (err) {
       errBox.innerHTML = renderAlert(err.message, 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Simpan';
+      saveBtn.textContent = t('common.save');
     }
   });
 }
 
 function openTopicModal(meetingId, topic = null) {
   const isEdit = Boolean(topic);
-  const mTopics = state.topics.filter((t) => t.meeting_id === meetingId);
+  const mTopics = state.topics.filter((tItem) => tItem.meeting_id === meetingId);
   const nextOrder = mTopics.length + 1;
 
   openModal({
-    title: isEdit ? 'Edit Topic' : 'Tambah Topic',
+    title: isEdit ? t('teacher.editor.editTopicTitle') : t('teacher.editor.addTopicModalTitle'),
     bodyHtml: `
       <form id="topic-form" class="form-stack">
         <div id="modal-error"></div>
         <div class="form-group">
-          <label class="form-label" for="topic-title">Judul Topic</label>
-          <input class="input" type="text" id="topic-title" value="${escapeHtml(topic?.title || '')}" placeholder="Contoh: Mengenal Room dan Object" required />
+          <label class="form-label" for="topic-title">${escapeHtml(t('teacher.editor.topicTitleLabel'))}</label>
+          <input class="input" type="text" id="topic-title" value="${escapeHtml(topic?.title || '')}" placeholder="${escapeHtml(t('teacher.editor.topicTitlePlaceholder'))}" required />
         </div>
         <div class="form-group">
-          <label class="form-label" for="topic-order">Urutan</label>
+          <label class="form-label" for="topic-order">${escapeHtml(t('teacher.editor.orderLabel'))}</label>
           <input class="input" type="number" min="1" id="topic-order" value="${topic?.order_index ?? nextOrder}" required />
         </div>
         <div class="form-group">
-          <label class="form-label" for="topic-desc">Ringkasan Topic (opsional)</label>
+          <label class="form-label" for="topic-desc">${escapeHtml(t('teacher.editor.topicSummaryLabel'))}</label>
           <textarea class="textarea" id="topic-desc" style="min-height: 75px;">${escapeHtml(topic?.description || '')}</textarea>
         </div>
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-topic-btn">Simpan</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-topic-btn">${escapeHtml(t('common.save'))}</button>
         </div>
       </form>
     `,
@@ -748,12 +754,12 @@ function openTopicModal(meetingId, topic = null) {
     const description = document.getElementById('topic-desc').value.trim();
 
     if (!title) {
-      errBox.innerHTML = renderAlert('Judul topic wajib diisi.', 'error');
+      errBox.innerHTML = renderAlert(t('teacher.editor.topicTitleRequired'), 'error');
       return;
     }
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Menyimpan...';
+    saveBtn.textContent = t('common.saving');
 
     try {
       const payload = { meeting_id: meetingId, title, order_index: orderIndex, description };
@@ -766,12 +772,12 @@ function openTopicModal(meetingId, topic = null) {
         state.selectedTopicId = data.id;
       }
       closeModal();
-      showToast('Topic berhasil disimpan.', 'success');
+      showToast(t('teacher.editor.topicSavedToast'), 'success');
       await loadCourseTree();
     } catch (err) {
       errBox.innerHTML = renderAlert(err.message, 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Simpan';
+      saveBtn.textContent = t('common.save');
     }
   });
 }
@@ -782,35 +788,35 @@ function openQuizModal(topicId, quiz = null) {
   const nextOrder = quiz?.order_index ?? tQuizzes.length + 1;
 
   openModal({
-    title: isEdit ? 'Edit Informasi Kuis' : 'Tambah Kuis Baru',
+    title: isEdit ? t('teacher.editor.editQuizTitle') : t('teacher.editor.addQuizTitle'),
     bodyHtml: `
       <form id="quiz-info-form" class="form-stack">
         <div id="modal-error"></div>
         <div class="form-group">
-          <label class="form-label" for="qz-title">Judul Kuis</label>
-          <input class="input" type="text" id="qz-title" value="${escapeHtml(quiz?.title || '')}" placeholder="Contoh: Kuis Pemahaman Object & Event" required />
+          <label class="form-label" for="qz-title">${escapeHtml(t('teacher.editor.quizTitleLabel'))}</label>
+          <input class="input" type="text" id="qz-title" value="${escapeHtml(quiz?.title || '')}" placeholder="${escapeHtml(t('teacher.editor.quizTitlePlaceholder'))}" required />
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="qz-passing">Nilai Minimal Lulus (KKM)</label>
+            <label class="form-label" for="qz-passing">${escapeHtml(t('teacher.editor.quizPassingLabel'))}</label>
             <input class="input" type="number" min="0" max="100" id="qz-passing" value="${quiz?.passing_score ?? CONFIG.DEFAULT_PASSING_SCORE}" required />
           </div>
           <div class="form-group">
-            <label class="form-label" for="qz-order">Urutan</label>
+            <label class="form-label" for="qz-order">${escapeHtml(t('teacher.editor.orderLabel'))}</label>
             <input class="input" type="number" min="1" id="qz-order" value="${nextOrder}" required />
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label" for="qz-desc">Instruksi / Deskripsi (opsional)</label>
+          <label class="form-label" for="qz-desc">${escapeHtml(t('teacher.editor.quizDescLabel'))}</label>
           <textarea class="textarea" id="qz-desc" style="min-height: 75px;">${escapeHtml(quiz?.description || '')}</textarea>
         </div>
         <label class="quiz-option-label" style="margin-top: 0;">
           <input type="checkbox" id="qz-published" ${quiz ? (quiz.is_published ? 'checked' : '') : 'checked'} />
-          <span>Aktifkan kuis agar dapat dikerjakan siswa</span>
+          <span>${escapeHtml(t('teacher.editor.quizActiveCheck'))}</span>
         </label>
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-qz-btn">Simpan Kuis</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-qz-btn">${escapeHtml(t('teacher.editor.saveQuizBtn'))}</button>
         </div>
       </form>
     `,
@@ -829,12 +835,12 @@ function openQuizModal(topicId, quiz = null) {
     const isPublished = document.getElementById('qz-published').checked;
 
     if (!title) {
-      errBox.innerHTML = renderAlert('Judul kuis wajib diisi.', 'error');
+      errBox.innerHTML = renderAlert(t('teacher.editor.quizTitleRequired'), 'error');
       return;
     }
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Menyimpan...';
+    saveBtn.textContent = t('common.saving');
 
     try {
       const payload = {
@@ -852,12 +858,12 @@ function openQuizModal(topicId, quiz = null) {
 
       if (error) throw error;
       closeModal();
-      showToast('Informasi kuis disimpan.', 'success');
+      showToast(t('teacher.editor.quizSavedToast'), 'success');
       await loadCourseTree();
     } catch (err) {
       errBox.innerHTML = renderAlert(err.message, 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Simpan Kuis';
+      saveBtn.textContent = t('teacher.editor.saveQuizBtn');
     }
   });
 }
@@ -876,11 +882,42 @@ async function init() {
   const alertEl = document.getElementById('page-alert');
   const editorEl = document.getElementById('editor-container');
 
+  onLanguageChange(() => {
+    if (ctx.notConfigured) {
+      renderConfigWarningBanner(alertEl);
+      editorEl.innerHTML = renderEmptyState(
+        t('common.configRequiredTitle'),
+        t('teacher.editor.configDesc')
+      );
+      return;
+    }
+    if (!courseId) {
+      document.getElementById('course-title').textContent = t('teacher.editor.notSelectedTitle');
+      editorEl.innerHTML = renderEmptyState(
+        t('teacher.editor.notSelectedTitle'),
+        t('teacher.editor.notSelectedDesc'),
+        `<a class="btn btn-primary" href="./courses.html">${escapeHtml(t('teacher.editor.chooseCourse'))}</a>`
+      );
+      return;
+    }
+    if (!state.course) {
+      document.getElementById('course-title').textContent = t('teacher.editor.notFoundTitle');
+      editorEl.innerHTML = renderEmptyState(
+        t('teacher.editor.notFoundTitle'),
+        t('teacher.editor.notFoundDesc'),
+        `<a class="btn btn-primary" href="./courses.html">${escapeHtml(t('teacher.editor.backCourseBtn'))}</a>`
+      );
+      return;
+    }
+    renderHeader();
+    renderEditor();
+  });
+
   if (ctx.notConfigured) {
     renderConfigWarningBanner(alertEl);
     editorEl.innerHTML = renderEmptyState(
-      'Menunggu Konfigurasi Supabase',
-      'Isi assets/js/config.js terlebih dahulu untuk mengedit course.'
+      t('common.configRequiredTitle'),
+      t('teacher.editor.configDesc')
     );
     return;
   }
@@ -889,11 +926,11 @@ async function init() {
   courseId = params.get('courseId');
 
   if (!courseId) {
-    document.getElementById('course-title').textContent = 'Course belum dipilih';
+    document.getElementById('course-title').textContent = t('teacher.editor.notSelectedTitle');
     editorEl.innerHTML = renderEmptyState(
-      'Course belum dipilih',
-      'Pilih salah satu course dari halaman Course & Materi.',
-      `<a class="btn btn-primary" href="./courses.html">Pilih Course</a>`
+      t('teacher.editor.notSelectedTitle'),
+      t('teacher.editor.notSelectedDesc'),
+      `<a class="btn btn-primary" href="./courses.html">${escapeHtml(t('teacher.editor.chooseCourse'))}</a>`
     );
     return;
   }

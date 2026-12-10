@@ -1,4 +1,5 @@
 // Pure utility functions (safe for both browser and Node unit tests)
+import { getDateLocale, t } from './i18n.js';
 
 export function toInternalEmail(username, domain = 'lms.internal') {
   const clean = String(username ?? '').trim().toLowerCase();
@@ -32,7 +33,7 @@ export function formatDateTime(isoString) {
   if (!isoString) return '-';
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return '-';
-  return new Intl.DateTimeFormat('id-ID', {
+  return new Intl.DateTimeFormat(getDateLocale(), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -53,7 +54,7 @@ function formatInlineMarkdown(escapedText) {
  */
 export function renderRichText(rawText) {
   const text = String(rawText ?? '').replace(/\r\n/g, '\n').trim();
-  if (!text) return '<p class="text-muted">Belum ada teks materi.</p>';
+  if (!text) return `<p class="text-muted">${escapeHtml(t('renderer.emptyText'))}</p>`;
 
   const segments = text.split(/```/);
   const htmlParts = [];
@@ -289,27 +290,27 @@ export function buildCourseSequence(meetings, topics, quizzes) {
 
   for (const m of sortedMeetings) {
     const mTopics = (topics ?? [])
-      .filter((t) => t.meeting_id === m.id)
+      .filter((topicItem) => topicItem.meeting_id === m.id)
       .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
 
-    for (const t of mTopics) {
+    for (const topic of mTopics) {
       sequence.push({
         kind: 'topic',
-        topicId: t.id,
+        topicId: topic.id,
         quizId: null,
-        label: t.title,
+        label: topic.title,
       });
 
       const tQuizzes = (quizzes ?? [])
-        .filter((q) => q.topic_id === t.id)
+        .filter((q) => q.topic_id === topic.id)
         .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0));
 
       for (const q of tQuizzes) {
         sequence.push({
           kind: 'quiz',
-          topicId: t.id,
+          topicId: topic.id,
           quizId: q.id,
-          label: `Kuis: ${q.title}`,
+          label: `${t('common.quizPrefix')}: ${q.title}`,
         });
       }
     }

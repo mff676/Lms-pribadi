@@ -1,4 +1,5 @@
 import { requireAuth } from '../auth.js';
+import { onLanguageChange, t } from '../i18n.js';
 import {
   closeModal,
   openModal,
@@ -25,7 +26,7 @@ async function loadData() {
   const container = document.getElementById('courses-container');
   const alertEl = document.getElementById('page-alert');
   alertEl.innerHTML = '';
-  container.innerHTML = renderLoadingState('Memuat daftar course...');
+  container.innerHTML = renderLoadingState(t('teacher.courses.loading'));
 
   try {
     const { supabase } = ctx;
@@ -52,7 +53,7 @@ async function loadData() {
 
     renderCourses();
   } catch (err) {
-    alertEl.innerHTML = renderAlert(err?.message || 'Gagal memuat daftar course.', 'error');
+    alertEl.innerHTML = renderAlert(err?.message || t('teacher.courses.loadError'), 'error');
     container.innerHTML = '';
   }
 }
@@ -62,9 +63,9 @@ function renderCourses() {
 
   if (state.courses.length === 0) {
     container.innerHTML = renderEmptyState(
-      'Belum ada course',
-      'Mulai dengan membuat course pertama, misalnya "GameMaker Beginner".',
-      `<button type="button" class="btn btn-primary" id="empty-add-course">+ Buat Course</button>`
+      t('teacher.courses.emptyTitle'),
+      t('teacher.courses.emptyDesc'),
+      `<button type="button" class="btn btn-primary" id="empty-add-course">${escapeHtml(t('teacher.courses.addBtn'))}</button>`
     );
     document.getElementById('empty-add-course')?.addEventListener('click', () => openCourseFormModal());
     return;
@@ -85,33 +86,33 @@ function renderCourses() {
                 </div>
                 ${
                   course.is_published
-                    ? '<span class="badge badge-success">Dipublikasikan</span>'
-                    : '<span class="badge badge-warning">Draft</span>'
+                    ? `<span class="badge badge-success">${escapeHtml(t('common.published'))}</span>`
+                    : `<span class="badge badge-warning">${escapeHtml(t('common.draft'))}</span>`
                 }
               </div>
 
               <p class="text-sm text-secondary" style="flex: 1;">
-                ${escapeHtml(course.description || 'Belum ada deskripsi course.')}
+                ${escapeHtml(course.description || t('teacher.courses.noDesc'))}
               </p>
 
               <div class="text-xs text-muted">
-                ${meetingCount} Meeting • ${studentCount} Siswa Terdaftar
+                ${escapeHtml(t('teacher.courses.stats', { meetings: meetingCount, students: studentCount }))}
               </div>
 
               <div class="divider" style="margin: 0.25rem 0;"></div>
 
               <div class="inline-actions">
                 <a class="btn btn-primary btn-sm" href="./course-editor.html?courseId=${encodeURIComponent(course.id)}">
-                  Kelola Materi & Kuis
+                  ${escapeHtml(t('teacher.courses.manageBtn'))}
                 </a>
                 <button type="button" class="btn btn-secondary btn-sm" data-action="students" data-id="${course.id}">
-                  Siswa (${studentCount})
+                  ${escapeHtml(t('teacher.courses.studentsBtn', { count: studentCount }))}
                 </button>
                 <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${course.id}">
-                  Edit
+                  ${escapeHtml(t('common.edit'))}
                 </button>
                 <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${course.id}">
-                  Hapus
+                  ${escapeHtml(t('common.delete'))}
                 </button>
               </div>
             </article>
@@ -137,16 +138,16 @@ function renderCourses() {
 function openCourseFormModal(course = null) {
   const isEdit = Boolean(course);
   openModal({
-    title: isEdit ? 'Edit Course' : 'Buat Course Baru',
+    title: isEdit ? t('teacher.courses.editTitle') : t('teacher.courses.createTitle'),
     bodyHtml: `
       <form id="course-form" class="form-stack">
         <div id="modal-error"></div>
         <div class="form-group">
-          <label class="form-label" for="course-title">Judul Course</label>
-          <input class="input" type="text" id="course-title" value="${escapeHtml(course?.title || '')}" placeholder="Contoh: GameMaker Beginner" required />
+          <label class="form-label" for="course-title">${escapeHtml(t('teacher.courses.titleLabel'))}</label>
+          <input class="input" type="text" id="course-title" value="${escapeHtml(course?.title || '')}" placeholder="${escapeHtml(t('teacher.courses.titlePlaceholder'))}" required />
         </div>
         <div class="form-group">
-          <label class="form-label" for="course-level">Level</label>
+          <label class="form-label" for="course-level">${escapeHtml(t('teacher.courses.levelLabel'))}</label>
           <select class="select" id="course-level">
             <option value="Beginner" ${course?.level === 'Beginner' ? 'selected' : ''}>Beginner</option>
             <option value="Intermediate" ${course?.level === 'Intermediate' ? 'selected' : ''}>Intermediate</option>
@@ -154,16 +155,16 @@ function openCourseFormModal(course = null) {
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label" for="course-desc">Deskripsi</label>
-          <textarea class="textarea" id="course-desc" placeholder="Ringkasan apa yang dipelajari siswa di course ini...">${escapeHtml(course?.description || '')}</textarea>
+          <label class="form-label" for="course-desc">${escapeHtml(t('teacher.courses.descLabel'))}</label>
+          <textarea class="textarea" id="course-desc" placeholder="${escapeHtml(t('teacher.courses.descPlaceholder'))}">${escapeHtml(course?.description || '')}</textarea>
         </div>
         <label class="quiz-option-label" style="margin-top: 0;">
           <input type="checkbox" id="course-published" ${course?.is_published ? 'checked' : ''} />
-          <span>Publikasikan ke siswa yang terdaftar</span>
+          <span>${escapeHtml(t('teacher.courses.publishCheck'))}</span>
         </label>
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-course-btn">${isEdit ? 'Simpan Perubahan' : 'Buat Course'}</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-course-btn">${escapeHtml(isEdit ? t('teacher.courses.saveChanges') : t('teacher.courses.createSubmit'))}</button>
         </div>
       </form>
     `,
@@ -181,12 +182,12 @@ function openCourseFormModal(course = null) {
     const isPublished = document.getElementById('course-published').checked;
 
     if (title.length < 3) {
-      errBox.innerHTML = renderAlert('Judul course minimal 3 karakter.', 'error');
+      errBox.innerHTML = renderAlert(t('teacher.courses.titleMinError'), 'error');
       return;
     }
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Menyimpan...';
+    saveBtn.textContent = t('common.saving');
 
     try {
       const { supabase, profile } = ctx;
@@ -196,7 +197,7 @@ function openCourseFormModal(course = null) {
           .update({ title, level, description, is_published: isPublished })
           .eq('id', course.id);
         if (error) throw error;
-        showToast('Course berhasil diperbarui.', 'success');
+        showToast(t('teacher.courses.updatedToast'), 'success');
       } else {
         const { error } = await supabase.from('courses').insert({
           title,
@@ -206,14 +207,14 @@ function openCourseFormModal(course = null) {
           created_by: profile.id,
         });
         if (error) throw error;
-        showToast('Course baru berhasil dibuat.', 'success');
+        showToast(t('teacher.courses.createdToast'), 'success');
       }
       closeModal();
       await loadData();
     } catch (err) {
-      errBox.innerHTML = renderAlert(err?.message || 'Gagal menyimpan course.', 'error');
+      errBox.innerHTML = renderAlert(err?.message || t('teacher.courses.saveError'), 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = isEdit ? 'Simpan Perubahan' : 'Buat Course';
+      saveBtn.textContent = isEdit ? t('teacher.courses.saveChanges') : t('teacher.courses.createSubmit');
     }
   });
 }
@@ -224,14 +225,14 @@ function openAssignStudentsModal(course) {
   );
 
   openModal({
-    title: `Siswa pada ${course.title}`,
+    title: t('teacher.courses.assignTitle', { title: course.title }),
     bodyHtml:
       state.students.length === 0
-        ? '<p class="text-secondary">Belum ada siswa. Buat akun siswa terlebih dahulu di menu Siswa.</p>'
+        ? `<p class="text-secondary">${escapeHtml(t('teacher.courses.noStudents'))}</p>`
         : `
       <form id="assign-students-form" class="form-stack">
         <div id="modal-error"></div>
-        <p class="text-sm text-secondary">Centang siswa yang boleh mengakses course ini:</p>
+        <p class="text-sm text-secondary">${escapeHtml(t('teacher.courses.assignHint'))}</p>
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
           ${state.students
             .map(
@@ -240,7 +241,7 @@ function openAssignStudentsModal(course) {
                 <input type="checkbox" name="studentIds" value="${s.id}" ${enrolledIds.has(s.id) ? 'checked' : ''} />
                 <span>
                   <strong class="font-mono">${escapeHtml(s.username)}</strong> — ${escapeHtml(s.full_name)}
-                  ${s.is_active ? '' : '<span class="badge badge-danger" style="margin-left: 0.35rem;">Nonaktif</span>'}
+                  ${s.is_active ? '' : `<span class="badge badge-danger" style="margin-left: 0.35rem;">${escapeHtml(t('common.inactive'))}</span>`}
                 </span>
               </label>
             `
@@ -248,8 +249,8 @@ function openAssignStudentsModal(course) {
             .join('')}
         </div>
         <div class="modal-footer" style="padding: 0; border: 0; margin-top: 0.5rem;">
-          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-          <button type="submit" class="btn btn-primary" id="save-assign-btn">Simpan</button>
+          <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn-primary" id="save-assign-btn">${escapeHtml(t('common.save'))}</button>
         </div>
       </form>
     `,
@@ -272,7 +273,7 @@ function openAssignStudentsModal(course) {
     const toDelete = [...enrolledIds].filter((id) => !selected.has(id));
 
     saveBtn.disabled = true;
-    saveBtn.textContent = 'Menyimpan...';
+    saveBtn.textContent = t('common.saving');
 
     try {
       const { supabase } = ctx;
@@ -289,26 +290,26 @@ function openAssignStudentsModal(course) {
         if (error) throw error;
       }
       closeModal();
-      showToast('Daftar siswa course berhasil diperbarui.', 'success');
+      showToast(t('teacher.courses.assignSavedToast'), 'success');
       await loadData();
     } catch (err) {
-      errBox.innerHTML = renderAlert(err?.message || 'Gagal memperbarui daftar siswa.', 'error');
+      errBox.innerHTML = renderAlert(err?.message || t('teacher.courses.assignSaveError'), 'error');
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Simpan';
+      saveBtn.textContent = t('common.save');
     }
   });
 }
 
 function openDeleteCourseModal(course) {
   openModal({
-    title: 'Hapus Course',
+    title: t('teacher.courses.deleteTitle'),
     bodyHtml: `
       <div id="modal-error" style="margin-bottom: 0.75rem;"></div>
-      <p>Hapus course <strong>${escapeHtml(course.title)}</strong> beserta seluruh meeting, topic, materi, dan kuis di dalamnya? Tindakan ini tidak dapat dibatalkan.</p>
+      <p>${t('teacher.courses.deleteConfirm', { title: escapeHtml(course.title) })}</p>
     `,
     footerHtml: `
-      <button type="button" class="btn btn-secondary" id="cancel-modal-btn">Batal</button>
-      <button type="button" class="btn btn-danger" id="confirm-del-btn">Ya, Hapus Course</button>
+      <button type="button" class="btn btn-secondary" id="cancel-modal-btn">${escapeHtml(t('common.cancel'))}</button>
+      <button type="button" class="btn btn-danger" id="confirm-del-btn">${escapeHtml(t('teacher.courses.deleteConfirmBtn'))}</button>
     `,
   });
 
@@ -317,18 +318,18 @@ function openDeleteCourseModal(course) {
     const btn = document.getElementById('confirm-del-btn');
     const errBox = document.getElementById('modal-error');
     btn.disabled = true;
-    btn.textContent = 'Menghapus...';
+    btn.textContent = t('common.deleting');
 
     try {
       const { error } = await ctx.supabase.from('courses').delete().eq('id', course.id);
       if (error) throw error;
       closeModal();
-      showToast('Course berhasil dihapus.', 'success');
+      showToast(t('teacher.courses.deletedToast'), 'success');
       await loadData();
     } catch (err) {
-      errBox.innerHTML = renderAlert(err?.message || 'Gagal menghapus course.', 'error');
+      errBox.innerHTML = renderAlert(err?.message || t('teacher.courses.deleteError'), 'error');
       btn.disabled = false;
-      btn.textContent = 'Ya, Hapus Course';
+      btn.textContent = t('teacher.courses.deleteConfirmBtn');
     }
   });
 }
@@ -348,12 +349,24 @@ async function init() {
   const alertEl = document.getElementById('page-alert');
   const container = document.getElementById('courses-container');
 
+  onLanguageChange(() => {
+    if (ctx.notConfigured) {
+      renderConfigWarningBanner(alertEl);
+      container.innerHTML = renderEmptyState(
+        t('common.configRequiredTitle'),
+        t('teacher.courses.configDesc')
+      );
+      return;
+    }
+    renderCourses();
+  });
+
   if (ctx.notConfigured) {
     renderConfigWarningBanner(alertEl);
     addBtn.disabled = true;
     container.innerHTML = renderEmptyState(
-      'Menunggu Konfigurasi Supabase',
-      'Isi assets/js/config.js terlebih dahulu untuk mengelola course dan materi.'
+      t('common.configRequiredTitle'),
+      t('teacher.courses.configDesc')
     );
     return;
   }

@@ -27,6 +27,12 @@ import {
   setLang,
   t,
 } from '../assets/js/i18n.js';
+import {
+  buildMeetingReportData,
+  formatMeetingReportPlainText,
+  pickRepresentativeAttempt,
+  renderMeetingReportHtml,
+} from '../assets/js/meeting-report.js';
 
 test('toInternalEmail normalizes username to internal email', () => {
   assert.equal(toInternalEmail('TCH0001'), 'tch0001@lms.internal');
@@ -406,4 +412,80 @@ test('i18n switches between Indonesian and English with localStorage persistence
     if (prevWindow === undefined) delete globalThis.window;
     else globalThis.window = prevWindow;
   }
+});
+
+test('meeting-report builds comprehension analysis, gentle evaluation, HTML, and plain text in ID and EN', () => {
+  const student = { full_name: 'Andi Pratama', username: 'STD20260001' };
+  const course = { id: 'c1', title: 'GameMaker Beginner', level: 'Beginner' };
+  const meeting = { id: 'm1', title: 'Meeting 1: Kontrol Tank' };
+  const topics = [
+    { id: 't1', title: 'Gerak WASD', description: 'Mengatur posisi x dan y tank', order_index: 1 },
+    { id: 't2', title: 'Arena Room1', description: 'Menyusun tembok arena', order_index: 2 },
+  ];
+  const quizzes = [{ id: 'q1', topic_id: 't1', title: 'Kuis Gerak WASD', passing_score: 70, order_index: 1 }];
+  const attempts = [
+    { id: 'a1', quiz_id: 'q1', score: 60, passed: false, submitted_at: '2026-12-18T08:00:00Z' },
+    { id: 'a2', quiz_id: 'q1', score: 85, passed: true, submitted_at: '2026-12-18T08:10:00Z' },
+  ];
+  const reviewByQuizId = {
+    q1: {
+      items: [
+        {
+          question_text: 'Mengapa tombol W mengurangi y?',
+          is_correct: true,
+          explanation: 'Sumbu Y membesar ke bawah.',
+        },
+        {
+          question_text: 'Apa fungsi instance_place?',
+          is_correct: false,
+          explanation: 'Mengecek tabrakan objek di posisi tertentu.',
+        },
+      ],
+    },
+  };
+
+  const rep = pickRepresentativeAttempt(attempts);
+  assert.equal(rep?.id, 'a2');
+
+  const reportId = buildMeetingReportData({
+    student,
+    course,
+    meeting,
+    topics,
+    quizzes,
+    attempts,
+    completedTopicIds: new Set(['t1', 't2']),
+    reviewByQuizId,
+    lang: 'id',
+  });
+
+  assert.equal(reportId.progress.percentage, 100);
+  assert.equal(reportId.masteryTier, 'proficient');
+  assert.equal(reportId.stats.avgBestScore, 85);
+  assert.equal(reportId.strengths.length, 1);
+  assert.equal(reportId.gentleGrowthAreas.length, 1);
+
+  const htmlId = renderMeetingReportHtml(reportId, { viewerRole: 'student' });
+  assert.match(htmlId, /Apa yang Sudah Dikerjakan/);
+  assert.match(htmlId, /Gambaran Pemahaman Materi/);
+  assert.match(htmlId, /Evaluasi Halus &amp; Saran Belajar/);
+  assert.match(htmlId, /Apa fungsi instance_place\?/);
+
+  const plainEn = formatMeetingReportPlainText(
+    buildMeetingReportData({
+      student,
+      course,
+      meeting,
+      topics,
+      quizzes,
+      attempts,
+      completedTopicIds: new Set(['t1', 't2']),
+      reviewByQuizId,
+      lang: 'en',
+    }),
+    { viewerRole: 'teacher' }
+  );
+  assert.match(plainEn, /Learning Progress Report/);
+  assert.match(plainEn, /Andi Pratama/);
+  assert.match(plainEn, /Gentle Evaluation/);
 });

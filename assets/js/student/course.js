@@ -1,5 +1,6 @@
 import { requireAuth } from '../auth.js';
 import { onLanguageChange, t } from '../i18n.js';
+import { openMeetingReportModal } from '../meeting-report-modal.js';
 import {
   ICONS,
   renderAlert,
@@ -164,12 +165,19 @@ function renderCourseView() {
                     <div class="progress-fill" style="width: ${mProgress.percentage}%;"></div>
                   </div>
                 </div>
-                <a
-                  class="btn btn-primary btn-block"
-                  href="./meeting.html?courseId=${encodeURIComponent(course.id)}&meetingId=${encodeURIComponent(meeting.id)}"
-                >
-                  ${escapeHtml(t('student.course.openMeeting'))}
-                </a>
+                <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+                  <a
+                    class="btn btn-primary btn-block"
+                    href="./meeting.html?courseId=${encodeURIComponent(course.id)}&meetingId=${encodeURIComponent(meeting.id)}"
+                  >
+                    ${escapeHtml(t('student.course.openMeeting'))}
+                  </a>
+                  ${
+                    mProgress.totalItems > 0 && mProgress.percentage === 100
+                      ? `<button type="button" class="btn btn-secondary btn-block btn-sm" data-open-meeting-report="${meeting.id}">${escapeHtml(t('report.openReportBtn'))}</button>`
+                      : ''
+                  }
+                </div>
               </article>
             `;
           })
@@ -178,6 +186,27 @@ function renderCourseView() {
     `
     }
   `;
+
+  rootEl.querySelectorAll('[data-open-meeting-report]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = meetingList.find((item) => item.id === btn.dataset.openMeetingReport);
+      if (!m || !viewState.ctx) return;
+      const mTopics = topics.filter((tItem) => tItem.meeting_id === m.id);
+      const mTopicIds = new Set(mTopics.map((tItem) => tItem.id));
+      const mQuizzes = quizzes.filter((q) => mTopicIds.has(q.topic_id));
+      openMeetingReportModal({
+        supabase: viewState.ctx.supabase,
+        student: viewState.ctx.profile,
+        course,
+        meeting: m,
+        topics: mTopics,
+        quizzes: mQuizzes,
+        attempts,
+        completedTopicIds,
+        viewerRole: 'student',
+      });
+    });
+  });
 }
 
 async function init() {
@@ -245,7 +274,7 @@ async function init() {
     if (meetingIds.length > 0) {
       const { data: tData, error: tErr } = await supabase
         .from('topics')
-        .select('id, meeting_id, title, order_index')
+        .select('id, meeting_id, title, description, order_index')
         .in('meeting_id', meetingIds)
         .order('order_index', { ascending: true });
       if (tErr) throw tErr;
@@ -267,8 +296,9 @@ async function init() {
     const [{ data: attempts, error: aErr }, { data: completions, error: compErr }] = await Promise.all([
       supabase
         .from('quiz_attempts')
-        .select('quiz_id, score')
-        .eq('student_id', profile.id),
+        .select('id, quiz_id, score, correct_count, total_questions, passed, submitted_at')
+        .eq('student_id', profile.id)
+        .order('submitted_at', { ascending: false }),
       supabase
         .from('topic_completions')
         .select('topic_id')
@@ -278,6 +308,7 @@ async function init() {
     if (compErr) throw compErr;
 
     viewState = {
+      ctx,
       course,
       meetingList,
       topics,

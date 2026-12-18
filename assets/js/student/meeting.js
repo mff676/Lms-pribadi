@@ -2,6 +2,7 @@ import { requireAuth } from '../auth.js';
 import { bindAntiCopyGuards, renderRichContent } from '../content-renderer.js';
 import { onLanguageChange, t } from '../i18n.js';
 import { bindLightbox } from '../lightbox.js';
+import { openMeetingReportModal } from '../meeting-report-modal.js';
 import { createSignedMaterialUrl } from '../supabase-client.js';
 import {
   ICONS,
@@ -165,6 +166,35 @@ async function loadMeetingData(preserveSelection = false) {
   }
 }
 
+function getCurrentMeetingProgress() {
+  return computeLearningProgress({
+    topics: state.topics,
+    quizzes: state.quizzes,
+    attempts: state.attempts,
+    completedTopicIds: state.completedTopicIds,
+  });
+}
+
+function isCurrentMeetingComplete() {
+  const p = getCurrentMeetingProgress();
+  return p.totalItems > 0 && p.percentage === 100;
+}
+
+async function openCurrentMeetingReport() {
+  if (!ctx?.supabase || !state.course || !state.meeting) return;
+  await openMeetingReportModal({
+    supabase: ctx.supabase,
+    student: ctx.profile,
+    course: state.course,
+    meeting: state.meeting,
+    topics: state.topics,
+    quizzes: state.quizzes,
+    attempts: state.attempts,
+    completedTopicIds: state.completedTopicIds,
+    viewerRole: 'student',
+  });
+}
+
 function renderNotFoundState() {
   const rootEl = document.getElementById('meeting-workspace-root');
   if (!rootEl) return;
@@ -311,7 +341,29 @@ function renderLeftStepper() {
           .join('')}
       </div>
     </div>
+
+    ${
+      progress.totalItems > 0 && progress.percentage === 100
+        ? `
+      <div class="report-stepper-cta animate-slide-up">
+        <div style="font-weight: 700; font-size: 0.9rem; color: var(--color-primary-active);">
+          🎉 ${escapeHtml(t('report.stepperReadyTitle'))}
+        </div>
+        <div class="text-xs text-secondary">
+          ${escapeHtml(t('report.stepperReadyDesc'))}
+        </div>
+        <button type="button" class="btn btn-primary btn-sm btn-block" id="stepper-open-report-btn">
+          ${escapeHtml(t('report.openReportBtn'))}
+        </button>
+      </div>
+    `
+        : ''
+    }
   `;
+
+  document.getElementById('stepper-open-report-btn')?.addEventListener('click', () => {
+    openCurrentMeetingReport();
+  });
 
   col.querySelectorAll('[data-open-topic]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -383,7 +435,14 @@ async function renderReader() {
           renderReader();
         },
         onAttemptSaved: async () => {
+          const wasComplete = isCurrentMeetingComplete();
           await loadMeetingData(true);
+          if (!wasComplete && isCurrentMeetingComplete()) {
+            showToast(t('report.completedToast'), 'success');
+            setTimeout(() => {
+              openCurrentMeetingReport();
+            }, 350);
+          }
         },
       });
       return;
@@ -520,6 +579,26 @@ async function renderReader() {
             : ''
         }
 
+        ${
+          isCurrentMeetingComplete()
+            ? `
+          <div class="report-reader-banner animate-slide-up">
+            <div style="flex: 1; min-width: 220px;">
+              <div style="font-weight: 700; font-size: 1rem; color: var(--color-primary-active);">
+                🎉 ${escapeHtml(t('report.readerBannerTitle'))}
+              </div>
+              <div class="text-sm text-secondary" style="margin-top: 0.2rem;">
+                ${escapeHtml(t('report.readerBannerDesc'))}
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" id="reader-open-report-btn">
+              ${escapeHtml(t('report.openReportBtn'))}
+            </button>
+          </div>
+        `
+            : ''
+        }
+
         <div class="quiz-bottom-bar" style="margin-top: 1.5rem; border-top: 0; padding-top: 0;">
           <div>
             ${
@@ -545,6 +624,10 @@ async function renderReader() {
 
   document.getElementById('toggle-topic-complete-btn')?.addEventListener('click', async () => {
     await toggleTopicCompletion(topic.id);
+  });
+
+  document.getElementById('reader-open-report-btn')?.addEventListener('click', () => {
+    openCurrentMeetingReport();
   });
 
   document.getElementById('step-prev-btn')?.addEventListener('click', () => navigateToStep(prevStep));
@@ -605,6 +688,7 @@ async function toggleTopicCompletion(topicId) {
   const btn = document.getElementById('toggle-topic-complete-btn');
   if (!btn) return;
 
+  const wasComplete = isCurrentMeetingComplete();
   const currentlyDone = state.completedTopicIds.has(topicId);
   btn.disabled = true;
 
@@ -633,6 +717,11 @@ async function toggleTopicCompletion(topicId) {
 
     renderLeftStepper();
     await renderReader();
+
+    if (!wasComplete && isCurrentMeetingComplete()) {
+      showToast(t('report.completedToast'), 'success');
+      await openCurrentMeetingReport();
+    }
   } catch (err) {
     showToast(err?.message || t('student.meeting.markError'), 'error');
     btn.disabled = false;

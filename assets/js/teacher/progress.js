@@ -1,5 +1,6 @@
 import { requireAuth } from '../auth.js';
 import { onLanguageChange, t } from '../i18n.js';
+import { openMeetingReportModal } from '../meeting-report-modal.js';
 import {
   closeModal,
   openModal,
@@ -9,7 +10,7 @@ import {
   renderLoadingState,
   renderShell,
 } from '../ui.js';
-import { computeCourseProgress, escapeHtml, formatDateTime } from '../utils.js';
+import { computeCourseProgress, computeLearningProgress, escapeHtml, formatDateTime } from '../utils.js';
 
 const BASE_PATH = '../..';
 
@@ -22,6 +23,7 @@ let state = {
   topics: [],
   quizzes: [],
   attempts: [],
+  topicCompletions: [],
   filterCourse: 'all',
   filterStudent: 'all',
 };
@@ -34,18 +36,19 @@ async function loadData() {
 
   try {
     const { supabase } = ctx;
-    const [coursesRes, studentsRes, enrollRes, meetingsRes, topicsRes, quizzesRes, attemptsRes] =
+    const [coursesRes, studentsRes, enrollRes, meetingsRes, topicsRes, quizzesRes, attemptsRes, completionsRes] =
       await Promise.all([
-        supabase.from('courses').select('id, title, is_published').order('title'),
+        supabase.from('courses').select('id, title, level, is_published').order('title'),
         supabase.from('profiles').select('id, username, full_name, is_active').eq('role', 'student').order('username'),
         supabase.from('enrollments').select('id, course_id, student_id'),
-        supabase.from('meetings').select('id, course_id, title, order_index').order('order_index'),
-        supabase.from('topics').select('id, meeting_id, title, order_index').order('order_index'),
-        supabase.from('quizzes').select('id, topic_id, title, passing_score, is_published').order('order_index'),
+        supabase.from('meetings').select('id, course_id, title, description, order_index').order('order_index'),
+        supabase.from('topics').select('id, meeting_id, title, description, order_index').order('order_index'),
+        supabase.from('quizzes').select('id, topic_id, title, passing_score, is_published, order_index').order('order_index'),
         supabase
           .from('quiz_attempts')
           .select('id, quiz_id, student_id, score, correct_count, total_questions, passed, submitted_at')
           .order('submitted_at', { ascending: false }),
+        supabase.from('topic_completions').select('student_id, topic_id'),
       ]);
 
     const firstError =
@@ -55,7 +58,8 @@ async function loadData() {
       meetingsRes.error ||
       topicsRes.error ||
       quizzesRes.error ||
-      attemptsRes.error;
+      attemptsRes.error ||
+      completionsRes.error;
     if (firstError) throw firstError;
 
     state.courses = coursesRes.data ?? [];
@@ -65,6 +69,7 @@ async function loadData() {
     state.topics = topicsRes.data ?? [];
     state.quizzes = quizzesRes.data ?? [];
     state.attempts = attemptsRes.data ?? [];
+    state.topicCompletions = completionsRes.data ?? [];
 
     populateFilters();
     renderProgressTable();
@@ -180,6 +185,10 @@ function renderProgressTable() {
 function openProgressDetailModal({ student, course, quizzes, progress }) {
   const topicMap = new Map(state.topics.map((tItem) => [tItem.id, tItem]));
   const studentAttempts = state.attempts.filter((a) => a.student_id === student.id);
+  const completedTopicIds = new Set(
+    state.topicCompletions.filter((tc) => tc.student_id === student.id).map((tc) => tc.topic_id)
+  );
+  const courseMeetings = state.meetings.filter((m) => m.course_id === course.id);
 
   openModal({
     title: t('teacher.progress.detailTitle', { name: student.full_name }),
@@ -193,6 +202,46 @@ function openProgressDetailModal({ student, course, quizzes, progress }) {
           total: progress.totalQuizzes,
         })}
       </p>
+
+      ${
+        courseMeetings.length > 0
+          ? `
+        <div style="margin-bottom: 1.25rem;">
+          <h3 style="font-size: 0.95rem; margin-bottom: 0.25rem;">${escapeHtml(t('report.teacherSectionTitle'))}</h3>
+          <p class="text-xs text-muted" style="margin-bottom: 0.65rem;">${escapeHtml(t('report.teacherSectionHint'))}</p>
+          <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            ${courseMeetings
+              .map((m) => {
+                const mTopics = state.topics.filter((tp) => tp.meeting_id === m.id);
+                const mTopicIds = new Set(mTopics.map((tp) => tp.id));
+                const mQuizzes = quizzes.filter((q) => mTopicIds.has(q.topic_id));
+                const mProgress = computeLearningProgress({
+                  topics: mTopics,
+                  quizzes: mQuizzes,
+                  attempts: studentAttempts,
+                  completedTopicIds,
+                });
+                return `
+                  <div class="report-quiz-row">
+                    <div style="flex: 1; min-width: 200px;">
+                      <div style="font-weight: 700; font-size: 0.9rem;">${escapeHtml(m.title)}</div>
+                      <div class="text-xs text-muted">
+                        ${mProgress.completedItems}/${mProgress.totalItems} • ${mProgress.percentage}%
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" data-open-meeting-report="${m.id}">
+                      ${escapeHtml(t('report.openReportBtn'))}
+                    </button>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `
+          : ''
+      }
+
       ${
         quizzes.length === 0
           ? `<p class="text-muted">${escapeHtml(t('teacher.progress.noActiveQuizzes'))}</p>`
@@ -249,6 +298,26 @@ function openProgressDetailModal({ student, course, quizzes, progress }) {
   });
 
   document.getElementById('close-detail-btn')?.addEventListener('click', closeModal);
+  document.querySelectorAll('[data-open-meeting-report]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = courseMeetings.find((item) => item.id === btn.dataset.openMeetingReport);
+      if (!m) return;
+      const mTopics = state.topics.filter((tp) => tp.meeting_id === m.id);
+      const mTopicIds = new Set(mTopics.map((tp) => tp.id));
+      const mQuizzes = quizzes.filter((q) => mTopicIds.has(q.topic_id));
+      openMeetingReportModal({
+        supabase: ctx.supabase,
+        student,
+        course,
+        meeting: m,
+        topics: mTopics,
+        quizzes: mQuizzes,
+        attempts: studentAttempts,
+        completedTopicIds,
+        viewerRole: 'teacher',
+      });
+    });
+  });
 }
 
 async function init() {
